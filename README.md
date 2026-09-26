@@ -81,6 +81,8 @@ Browser tests use installed Google Chrome. Mobile exports check bundling; they d
 
 ## Android APK and voice
 
+Download the signed MVP APK: [Persona Campus 1.0.0](https://expo.dev/artifacts/eas/C-DhpLe160LcTg0HZA_qKK1mTZpWSPh8GOhmVz0K62k.apk). A local copy is saved as `artifacts/persona-campus.apk` (ignored by Git). See `HANDOFF.md` for build verification, remaining work, and the Grinnell assistant checkpoint.
+
 `mobile/eas.json` defines a standalone, signed `preview` APK. It bundles chat, maps, and the FAQ data and does not need Metro or a laptop connection after installation. The native speech service may need internet access.
 
 Rebuild from the project root:
