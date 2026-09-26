@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+.claude/
+.env*
+*.jks
+*.keystore
+credentials.json
+*.log
+*.tsbuildinfo
+# The generated web interface MUST be included in the APK build.
+!generated/
+!generated/campus-html.ts

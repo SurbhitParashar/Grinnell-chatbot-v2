@@ -1,0 +1,16 @@
+{
+  "name": "campus-persona",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test test/*.test.js",
+    "mobile": "npm --prefix mobile start",
+    "mobile:bundle": "node scripts/bundle-mobile.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}

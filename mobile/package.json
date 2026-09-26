@@ -1,0 +1,39 @@
+{
+  "name": "persona-campus-mobile",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "expo": "~57.0.24",
+    "expo-constants": "~57.0.19",
+    "expo-linking": "~57.0.10",
+    "expo-router": "~57.0.22",
+    "expo-speech-recognition": "^57.1.0",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-reanimated": "4.5.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
+    "react-native-webview": "13.16.1",
+    "react-native-worklets": "0.10.1"
+  },
+  "scripts": {
+    "prestart": "node ../scripts/bundle-mobile.mjs",
+    "start": "expo start --go",
+    "preandroid": "node ../scripts/bundle-mobile.mjs",
+    "android": "expo start --go --android",
+    "preios": "node ../scripts/bundle-mobile.mjs",
+    "ios": "expo start --go --ios",
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "export:preview": "node ../scripts/bundle-mobile.mjs && expo export --platform android --platform ios"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/react": "~19.2.4",
+    "eslint": "^9",
+    "eslint-config-expo": "~57.0.2",
+    "typescript": "~6.0.3"
+  }
+}

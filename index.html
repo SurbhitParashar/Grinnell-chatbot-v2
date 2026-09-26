@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#141414" />
+  <meta name="description" content="Your friendly campus companion. Discover events, find your way, and ask anything about college." />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/map.css" />
+  <title>Persona — Your campus, a conversation away</title>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="/" aria-label="Persona home"><span class="brand-mark">✦</span> persona<span class="brand-dot">.</span></a>
+    <button class="new-chat" id="new-chat"><span>＋</span> New conversation <span class="shortcut">↗</span></button>
+    <div class="nav-label">EXPLORE</div>
+    <nav aria-label="Campus topics">
+      <button class="nav-item active" data-query="What's happening on campus today?"><span data-icon="sparkles"></span> Campus home</button>
+      <button class="nav-item" data-query="What events are happening today evening?"><span data-icon="calendar"></span> Events & activities <span class="count">3</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="profile" id="edit-profile"><span class="avatar">Y</span><span><strong id="profile-name">Your campus journey</strong><small id="profile-detail">Let’s get you started</small></span><span class="profile-edit">↗</span></button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar"><div class="topbar-left"><button class="icon-button mobile-menu" id="menu-button" aria-label="Open menu" aria-expanded="false"><span data-icon="menu"></span></button><span class="topbar-title">Campus space</span><span class="header-divider"></span><span class="live-label"><i class="green-dot"></i> Here to help</span></div><button class="location-button" id="location-button"><span data-icon="pin"></span><span id="campus-label">Choose your campus</span><span class="chevron">⌄</span></button></header>
+    <div class="view-switch" role="group" aria-label="App view"><button class="selected" id="chat-tab" aria-pressed="true"><span data-icon="message"></span> Ask Persona</button><button id="map-tab" data-open-map aria-pressed="false"><span data-icon="map"></span> Campus map <span class="green-dot"></span></button></div>
+    <div class="scroll-area" id="scroll-area">
+      <section id="campus-map" class="campus-map" aria-label="Campus map" hidden></section>
+      <section class="welcome" id="welcome">
+        <span class="welcome-spark" aria-hidden="true">✦</span>
+        <h1>Hey, what’s the plan<span class="accent">?</span></h1>
+        <p class="intro">Your campus. Just ask.</p>
+        <section class="setup-card" id="setup-card" aria-labelledby="setup-title">
+          <div class="setup-heading"><span class="step-label" id="step-label">01 / 02</span></div>
+          <h2 id="setup-title">How are you joining us?</h2><p id="setup-description">A little context helps us point you in the right direction.</p>
+          <div id="setup-content"></div>
+        </section>
+        <div class="suggestions" id="suggestions"><div class="suggestion-grid">
+          <button class="suggestion" data-query="What events are happening today evening?"><span class="suggestion-icon peach" data-icon="calendar"></span><strong>What’s on tonight?</strong><span aria-hidden="true">↗</span></button>
+          <button class="suggestion" data-query="Where is the orientation program?"><span class="suggestion-icon lavender" data-icon="compass"></span><strong>Where’s orientation?</strong><span aria-hidden="true">↗</span></button>
+          <button class="suggestion" data-query="Where can I get coffee and food?"><span class="suggestion-icon sage" data-icon="coffee"></span><strong>Coffee, anyone?</strong><span aria-hidden="true">↗</span></button>
+        </div><button class="explore-questions" id="explore-questions">Explore questions <span aria-hidden="true">↗</span></button></div>
+      </section>
+      <section class="conversation" id="conversation" aria-label="Conversation" aria-live="polite" hidden></section>
+    </div>
+    <div class="composer-area"><div class="context-line" id="context-line" hidden></div><div id="voice-status" class="voice-status" role="status" hidden><span id="voice-status-text"></span><button id="voice-settings" type="button" hidden>Open settings</button></div><form class="composer" id="chat-form"><textarea id="message-input" rows="1" aria-label="Your question" placeholder="Ask about your campus…" maxlength="1000"></textarea><div class="composer-actions"><button class="voice-button" id="voice-button" type="button" aria-label="Start voice input" aria-pressed="false"><span data-icon="mic"></span><span>Voice</span></button><span class="composer-divider"></span><button type="submit" class="send-button" id="send-button" aria-label="Send message"><span data-icon="arrow"></span></button></div></form></div>
+  </main>
+  <dialog id="modal"><button class="icon-button modal-close" id="modal-close" aria-label="Close dialog">×</button><div id="modal-content"></div></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

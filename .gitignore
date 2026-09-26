@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+mobile/generated/
+test-results/
+.env
+.env.*
+!.env.example
+*.keystore
+credentials.json
+artifacts/

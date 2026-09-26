@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Persona Campus",
+    "slug": "persona-campus",
+    "scheme": "persona-campus",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Persona to turn your spoken campus question into text.",
+          "speechRecognitionPermission": "Allow Persona to recognise your spoken campus questions."
+        }
+      ]
+    ],
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow Persona to recognise your spoken campus questions.",
+        "NSMicrophoneUsageDescription": "Allow Persona to turn your spoken campus question into text."
+      }
+    },
+    "android": {
+      "package": "com.personacampus.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "437470bb-3613-45e8-ad20-d1d650883bb6"
+      }
+    },
+    "owner": "surbhit"
+  }
+}
