@@ -1,16 +1,24 @@
+# Grinnell website-backed assistant
+
+The app now offers **Grinnell College** for official-source research alongside the original demo campuses. Run `npm start` with Node 24, then open http://127.0.0.1:3000. Read [GRINNELL_SYSTEM.md](GRINNELL_SYSTEM.md) for setup, indexing, freshness, tests, hosting, and current limitations; [HANDOFF.md](HANDOFF.md) tracks exactly where to resume.
+
+**Current blocker:** the configured OpenAI account returned `credit_balance_exhausted`. Crawling and source indexing work, but generated answers and embeddings need available API credit. The downloadable APK below is the earlier demo build, not the new Grinnell build.
+
+---
+
 # Persona — campus chat MVP
 
 A mobile-friendly web app with a dark chat interface, student/guest onboarding, campus selection, custom college names, animated responses, event cards, directions, and simulated event registration.
 
 ## Run
 
-Requires Node.js 20 or newer. No dependency installation or API key required.
+Requires Node.js 24. Run `npm ci` first. Grinnell AI answers require a server API key; the demo campus does not.
 
 ```sh
 npm start
 ```
 
-Open http://localhost:3000. For a phone on the same Wi-Fi, open `http://YOUR_COMPUTER_LAN_IP:3000` (your firewall must allow access). Voice input generally requires HTTPS or localhost, microphone permission, and a browser with Web Speech recognition support. Typed chat works without voice support.
+Open http://127.0.0.1:3000. For phone/hosted access, follow the HTTPS, host, and access-code instructions in `GRINNELL_SYSTEM.md`. Voice input generally requires HTTPS or localhost, microphone permission, and a browser with Web Speech recognition support. Typed chat works without voice support.
 
 ```sh
 npm test
@@ -32,7 +40,7 @@ npm test
 - Registration is an in-app simulation, with no real booking, registration URL, or email delivery. Form information is not stored or transmitted by the app. Registration status lasts for the session.
 - Visitor type and campus are saved in local browser storage. Chats are kept only in memory.
 - Voice recognition uses browser speech recognition on the web and the phone’s native speech service in the APK. Speech may be processed remotely by that service. Recognized text stays in the composer for review; the app does not save audio recordings or automatically send a question.
-- The web app has no runtime package dependencies; Playwright is a development-only dependency for browser tests. System fonts work without a network connection. The Expo wrapper has its own dependencies in `mobile/`.
+- The demo frontend uses no framework. The Grinnell backend has runtime dependencies; run `npm ci`. System fonts work without a network connection. The Expo wrapper has separate dependencies in `mobile/`.
 
 Edit `data.js` to extend the sample information, `app.js` for interactions, and `styles.css` for visual design.
 
@@ -50,7 +58,7 @@ Open the visible **Campus map** tab above the chat, or tap a location in an even
 
 ## Open on your phone with Expo Go
 
-The `mobile/` project bundles this app into an Expo Go compatible WebView, including the map and sample data. It does not need the web server or a backend on your phone.
+The `mobile/` project bundles this app into an Expo Go compatible WebView, including the map and sample data. Demo campuses work without a backend. Grinnell answers need a hosted Persona server configured in Connection settings.
 
 ```sh
 # First-time setup (already installed in this workspace)

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFile(resolve(project, path), 'utf8');
-const modules = ['knowledge.js', 'data.js', 'map-data.js', 'campus-map.js', 'app.js'];
+const modules = ['knowledge.js', 'data.js', 'map-data.js', 'campus-map.js', 'api-client.js', 'grinnell-questions.js', 'app.js'];
 const javascript = (await Promise.all(modules.map(read)))
   .map(source => source.replace(/^import .* from ['"].*['"];\r?\n/gm, '').replace(/^export /gm, ''))
   .join('\n');

@@ -58,7 +58,7 @@ test('Expo inline bundle runs without fetching web app files', async ({ page }) 
 test('question browser opens a prepared answer and followups keep their subject', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'I’m a student', exact: false }).click();
-  await page.locator('[data-campus]').first().click();
+  await page.locator('[data-campus]').filter({ hasText: 'Main Campus' }).first().click();
   await page.getByRole('button', { name: 'Explore questions' }).click();
   await page.locator('.question-categories summary').filter({ hasText: 'Hostel & daily life' }).click();
   await page.locator('[data-question-choice="How do I apply for a hostel room?"]').click();
@@ -72,7 +72,7 @@ test('question browser opens a prepared answer and followups keep their subject'
 test('multiple campus questions render separate readable answer sections', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'I’m a student', exact: false }).click();
-  await page.locator('[data-campus]').first().click();
+  await page.locator('[data-campus]').filter({ hasText: 'Main Campus' }).first().click();
   await page.getByRole('textbox', { name: 'Your question' }).fill('How do I connect to wifi and where can I print?');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('.answer-section')).toHaveCount(2);
@@ -87,7 +87,7 @@ async function openNativePreview(page) {
   await page.route('https://native-preview.test/', route => route.fulfill({ contentType: 'text/html', body: html }));
   await page.goto('https://native-preview.test/');
   await page.getByRole('button', { name: 'I’m a student', exact: false }).click();
-  await page.locator('[data-campus]').first().click();
+  await page.locator('[data-campus]').filter({ hasText: 'Main Campus' }).first().click();
 }
 
 test('native voice transcript can be reviewed and sent to campus chat', async ({ page }) => {

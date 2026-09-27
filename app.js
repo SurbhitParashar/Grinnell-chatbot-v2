@@ -2,6 +2,8 @@ import { campuses, answerFor, events } from './data.js';
 import { createCampusMap } from './campus-map.js';
 import { placeForQuestion } from './map-data.js';
 import { allTopics } from './knowledge.js';
+import { askGrinnell, assistantHealth, connectionSettings, configureConnection } from './api-client.js';
+import { grinnellTopics } from './grinnell-questions.js';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -80,6 +82,10 @@ window.addEventListener('persona-voice', event => {
 const registrations = new Set();
 let activeView = 'chat';
 let answerContext = {};
+let chatHistory = [];
+let pendingRequest;
+const isGrinnell = () => /\bgrin+ell\b/i.test(campus);
+const grinnellOption = '<button class="campus-option grinnell-option" data-campus="Grinnell College"><span>✦</span><span><strong>Grinnell College</strong><small>Official website sources</small></span><span>↗</span></button>';
 const campusMap = createCampusMap($('#campus-map'), question => { showChat(); send(question); });
 
 function showChat() {
@@ -97,7 +103,10 @@ function showMap(placeId) {
   $('.composer-area').hidden = true; $('#campus-map').hidden = false;
   $('#chat-tab').classList.remove('selected'); $('#chat-tab').setAttribute('aria-pressed', 'false');
   $('#map-tab').classList.add('selected'); $('#map-tab').setAttribute('aria-pressed', 'true');
-  campusMap.show(campus, placeId); closeMenu(); $('#scroll-area').scrollTop = 0;
+  if (isGrinnell()) {
+    $('#campus-map').innerHTML = `<div class="official-map"><span class="event-category">GRINNELL COLLEGE</span><h2>Find your way around.</h2><p>Use Grinnell’s official visitor resources for campus maps and directions.</p><a class="official-link" href="https://www.grinnell.edu/visitor-guide" target="_blank" rel="noopener noreferrer">Open Grinnell visitor guide ↗</a><button class="primary-button" data-query="Find the official Grinnell campus map and directions">Ask Persona for the campus map</button><button class="text-button" id="map-back">← Back to chat</button></div>`;
+  } else campusMap.show(campus, placeId);
+  closeMenu(); $('#scroll-area').scrollTop = 0;
 }
 
 function toast(message) { $('#toast').textContent = message; $('#toast').hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => $('#toast').hidden = true, 4500); }
@@ -107,29 +116,32 @@ function syncProfile() {
   $('#campus-label').textContent = campus || 'Choose your campus';
   $('#profile-name').textContent = role || 'Your campus journey';
   $('#profile-detail').textContent = campus || 'Let’s get you started';
+  $('.live-label').textContent = isGrinnell() ? 'Grinnell sources' : 'Here to help';
+  $('.count').hidden = isGrinnell();
   $('#context-line').innerHTML = campus ? `<span class="green-dot"></span> ${escape(campus)} <span class="context-separator">/</span> ${escape(role)}` : '<span class="green-dot"></span> Your campus guide, whenever you need it.';
 }
 function renderSetup(step = role ? 2 : 1) {
   $('#setup-card').hidden = false;
   $('#step-label').textContent = step === 1 ? '01 / 02' : '02 / 02';
   $('#setup-title').textContent = step === 1 ? 'How are you joining us?' : 'Which campus brings you here?';
-  $('#setup-description').textContent = step === 1 ? 'First, tell me who’s here.' : 'Choose a demo campus, or tell us your college’s name.';
-  $('#setup-content').innerHTML = step === 1 ? `<div class="role-grid"><button class="role-option" data-role="Student"><span class="role-icon">${icon('student')}</span><span><strong>I’m a student</strong></span><span class="option-arrow">↗</span></button><button class="role-option" data-role="Guest / Parent"><span class="role-icon">${icon('people')}</span><span><strong>I’m a guest or parent</strong></span><span class="option-arrow">↗</span></button></div>` : `<div class="campus-options">${campuses.map((c, i) => `<button class="campus-option" data-campus="${escape(c)}">${icon('pin')}<span><strong>${i ? 'City Campus' : 'Main Campus'}</strong><small>Northbridge University · demo</small></span><span>↗</span></button>`).join('')}</div><form id="custom-campus-form" class="custom-campus-form"><input aria-label="College or campus name" id="custom-campus" maxlength="80" placeholder="Or enter any college / campus name" required /><button type="submit" aria-label="Use this college">${icon('arrow')}</button></form><div class="setup-bottom"><button class="text-button" id="back-role">← Change visitor type</button></div>`;
+  $('#setup-description').textContent = step === 1 ? 'First, tell me who’s here.' : 'Choose Grinnell for website-backed answers, or explore a demo campus.';
+  $('#setup-content').innerHTML = step === 1 ? `<div class="role-grid"><button class="role-option" data-role="Student"><span class="role-icon">${icon('student')}</span><span><strong>I’m a student</strong></span><span class="option-arrow">↗</span></button><button class="role-option" data-role="Guest / Parent"><span class="role-icon">${icon('people')}</span><span><strong>I’m a guest or parent</strong></span><span class="option-arrow">↗</span></button></div>` : `<div class="campus-options">${grinnellOption}${campuses.map((c, i) => `<button class="campus-option" data-campus="${escape(c)}">${icon('pin')}<span><strong>${i ? 'City Campus' : 'Main Campus'}</strong><small>Northbridge University · demo</small></span><span>↗</span></button>`).join('')}</div><form id="custom-campus-form" class="custom-campus-form"><input aria-label="College or campus name" id="custom-campus" maxlength="80" placeholder="Or enter any college / campus name" required /><button type="submit" aria-label="Use this college">${icon('arrow')}</button></form><div class="setup-bottom"><button class="text-button" id="back-role">← Change visitor type</button></div>`;
 }
 function chooseCampus(value) {
+  if (value.trim() !== campus && $('#conversation').children.length) resetChat();
   answerContext = {};
   campus = value.trim(); if (!campus) return;
   if (!role) role = 'Student';
   saveProfile(); syncProfile(); $('#setup-card').hidden = true;
   $('#modal').close();
-  if (activeView === 'map') campusMap.show(campus);
+  if (activeView === 'map') showMap();
   toast(`You’re all set. Explore ${campus}.`);
   if (pendingQuestion) { const query = pendingQuestion; pendingQuestion = ''; send(query); }
   $('#message-input').focus();
 }
 function openCampusModal() {
   cancelVoiceInput();
-  $('#modal-content').innerHTML = `<div class="modal-symbol">${icon('pin')}</div><h2>Your campus, your choice.</h2><p>Select a location to explore. Information is fictional for every college in this MVP.</p><div class="campus-options">${campuses.map(c => `<button class="campus-option" data-campus="${escape(c)}">${icon('pin')}<strong>${escape(c)}</strong><span>↗</span></button>`).join('')}</div><form id="modal-campus-form" class="custom-campus-form"><input id="modal-campus-input" aria-label="Custom college name" maxlength="80" required placeholder="Enter your college or campus" /><button type="submit" aria-label="Use this college">${icon('arrow')}</button></form>`;
+  $('#modal-content').innerHTML = `<div class="modal-symbol">${icon('pin')}</div><h2>Your campus, your choice.</h2><p>Grinnell uses official website sources. Other colleges use fictional demo information.</p><div class="campus-options">${grinnellOption}${campuses.map(c => `<button class="campus-option" data-campus="${escape(c)}">${icon('pin')}<strong>${escape(c)}</strong><span>↗</span></button>`).join('')}</div><form id="modal-campus-form" class="custom-campus-form"><input id="modal-campus-input" aria-label="Custom college name" maxlength="80" required placeholder="Enter your college or campus" /><button type="submit" aria-label="Use this college">${icon('arrow')}</button></form>`;
   $('#modal').showModal();
 }
 function addMessage(query) {
@@ -143,7 +155,7 @@ function eventCard(e) {
 async function send(query) {
   query = query.trim(); if (!query || busy) return;
   showChat();
-  if (/\bmap\b/.test(query.toLowerCase())) { showMap(placeForQuestion(query)); return; }
+  if (!isGrinnell() && /\bmap\b/.test(query.toLowerCase())) { showMap(placeForQuestion(query)); return; }
   if (!role || !campus) {
     pendingQuestion = query;
     $('#welcome').hidden = false; $('#conversation').hidden = true; renderSetup();
@@ -158,6 +170,28 @@ async function send(query) {
   const response = document.createElement('div'); response.className = 'assistant-message';
   response.innerHTML = `<div class="assistant-avatar">✦</div><div class="answer-body"><div class="assistant-label">persona</div><div class="thinking"><span></span><span></span><span></span><small>One sec, checking the campus…</small></div></div>`;
   $('#conversation').append(response); scrollDown();
+  if (isGrinnell()) {
+    const request = new AbortController(); pendingRequest = request;
+    const timeout = setTimeout(() => request.abort(), 155000);
+    try {
+      const result = await askGrinnell(query, chatHistory.slice(-8), role, {
+        signal: request.signal,
+        onStatus: message => { if (currentGeneration === generation) response.querySelector('.thinking small').textContent = message; },
+      });
+      if (currentGeneration !== generation) return;
+      renderGrinnellAnswer(response, result);
+      chatHistory.push({role:'user',content:query},{role:'assistant',content:result.sections.map(s=>`${s.heading}\n${s.body}`).join('\n').slice(0,6000)});
+      chatHistory = chatHistory.slice(-8);
+    } catch (error) {
+      if (currentGeneration !== generation) return;
+      const related=(error.sources||[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==='https:'&&(u.hostname==='grinnell.edu'||u.hostname.endsWith('.grinnell.edu'));}catch{return false;}});
+      response.querySelector('.answer-body').innerHTML = `<div class="assistant-label">persona · Grinnell</div><h2>Let’s try that again.</h2><p class="answer-text" role="alert">${escape(error.name === 'AbortError' ? 'The request was stopped or took too long. Try again.' : error.message)}</p>${related.length?`<h3>Related pages from the index</h3><p>These are search matches, not a verified answer.</p><div class="inline-sources">${related.map(s=>`<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.title)} ↗</a>`).join('')}</div>`:''}<div class="followups"><button data-query="${escape(query)}">Retry question ↗</button><button data-connection>Connection settings</button></div>`;
+    } finally {
+      clearTimeout(timeout);
+      if (currentGeneration === generation) { busy = false; pendingRequest = null; $('#send-button').disabled = false; scrollDown(); }
+    }
+    return;
+  }
   await new Promise(r => setTimeout(r, 1350));
   if (currentGeneration !== generation) return;
   const result = answerFor(query, campus, role, answerContext);
@@ -180,6 +214,31 @@ async function send(query) {
   }
   busy = false; $('#send-button').disabled = false; scrollDown();
 }
+function renderGrinnellAnswer(response, result) {
+  const allowed = new Map();
+  for (const source of result.sources || []) {
+    try { const url = new URL(source.url); if (url.protocol === 'https:' && (url.hostname === 'grinnell.edu' || url.hostname.endsWith('.grinnell.edu'))) allowed.set(source.url, source); } catch { /* Invalid source omitted. */ }
+  }
+  const dateLabel = value => { const date = new Date(value); return !Number.isNaN(date.valueOf()) ? date.toLocaleString([], {dateStyle:'medium',timeStyle:'short'}) : ''; };
+  response.querySelector('.answer-body').innerHTML = `<div class="assistant-label">persona · Grinnell <span class="answer-confidence">${result.answerStatus === 'answered' ? 'Sources found' : result.answerStatus === 'partial' ? 'Partial answer' : 'Needs more information'}</span></div><h2>${escape(result.title)}</h2>${(result.sections || []).map(section => `<section class="answer-section">${section.heading ? `<h3>${escape(section.heading)}</h3>` : ''}<p class="answer-text live-answer-text">${escape(section.body)}</p><div class="inline-sources">${(section.sourceUrls || []).filter(u=>allowed.has(u)).map(url=>`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">[${allowed.get(url).id}] ${escape(allowed.get(url).title)} ↗</a>`).join('')}</div></section>`).join('')}${result.warning ? `<p class="source-note">${escape(result.warning)}</p>` : ''}<details class="source-details"><summary>Sources & freshness · ${allowed.size}</summary>${[...allowed.values()].map(s=>`<div class="source-row"><a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${s.id}. ${escape(s.title)} ↗</a><span>${s.checkedAt ? `Page checked ${escape(dateLabel(s.checkedAt))}` : 'Found through web search · page fetch not verified'}${s.stale ? ' · Refresh failed; cached copy' : ''}</span></div>`).join('')}<p>${escape(result.freshness || '')}</p><p>Independent guide. Check official pages before acting on deadlines or policies.</p></details><div class="followups">${(result.followups || []).map(q=>`<button data-query="${escape(q)}">${escape(q)} ↗</button>`).join('')}</div>`;
+}
+function openConnection() {
+  const settings = connectionSettings();
+  $('#modal-content').innerHTML = `<h2>Connect Persona</h2><p id="connection-health">Checking the assistant…</p><form id="connection-form" class="registration-form"><label>Persona server URL<input id="server-url" value="${escape(settings.base)}" placeholder="${window.PERSONA_NATIVE ? 'https://your-persona-server.com' : 'Leave blank for this website'}" type="url" /></label><label>Assistant access code<input id="server-access" type="password" autocomplete="off" placeholder="${settings.hasAccess ? 'Enter code again to keep it' : 'Only if your server requires it'}" /></label><p>Use your app’s access code here, never an OpenAI API key.</p><button class="primary-button" type="submit">Save connection</button></form>`;
+  $('#modal').showModal();
+  assistantHealth().then(h=>{const el=$('#connection-health');if(el)el.textContent=h.needsConnection?'Enter your hosted Persona server URL.':`${h.configured ? 'Assistant configured' : 'Server needs an API key'} · ${h.index?.pages || 0} pages indexed · ${h.index?.discovered || 0} URLs discovered. ${h.refresh?.enabled ? 'Scheduled refresh is enabled.' : 'Scheduled refresh is off.'}`;}).catch(()=>{const el=$('#connection-health');if(el)el.textContent='Cannot reach the server. Check the URL and connection.';});
+}
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-connection]')) { closeMenu(); openConnection(); }
+  const link = event.target.closest('a[href^="https://"]');
+  if (link && window.PERSONA_NATIVE && window.ReactNativeWebView) { event.preventDefault(); window.ReactNativeWebView.postMessage(JSON.stringify({channel:'persona-link',url:link.href})); }
+});
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'connection-form') return;
+  event.preventDefault();
+  try { const access=$('#server-access').value.trim(); if(access.startsWith('sk-')) throw new Error('Do not enter API keys here. They belong only on the server.');configureConnection($('#server-url').value.trim(),access);$('#modal').close();toast('Connection saved.'); }
+  catch(error){toast(error.message);}
+});
 function openRegistration(id) {
   const e = events.find(item => item.id === id); if (!e) return;
   if (registrations.has(id)) { showRegistered(e); return; }
@@ -192,8 +251,9 @@ function showRegistered(e) {
 }
 document.addEventListener('click', event => {
   if (event.target.closest('#explore-questions')) {
-    const categories = [...new Set(allTopics.map(t => t.category))];
-    $('#modal-content').innerHTML = `<h2>What’s on your mind?</h2><p>Pick a question, or ask it your way.</p><div class="question-categories">${categories.map(category => `<details><summary>${escape(category)}</summary>${allTopics.filter(t => t.category === category).map(t => `<div class="question-topic">${t.questions.map(q => `<button data-question-choice="${escape(q)}">${escape(q)} <span>↗</span></button>`).join('')}</div>`).join('')}</details>`).join('')}</div>`;
+    const questionTopics = isGrinnell() ? grinnellTopics : allTopics;
+    const categories = [...new Set(questionTopics.map(t => t.category))];
+    $('#modal-content').innerHTML = `<h2>What’s on your mind?</h2><p>Pick a question, or ask it your way.</p><div class="question-categories">${categories.map(category => `<details><summary>${escape(category)}</summary>${questionTopics.filter(t => t.category === category).map(t => `<div class="question-topic">${t.questions.map(q => `<button data-question-choice="${escape(q)}">${escape(q)} <span>↗</span></button>`).join('')}</div>`).join('')}</details>`).join('')}</div>`;
     $('#modal').showModal();
   }
   const questionChoice = event.target.closest('[data-question-choice]');
@@ -220,7 +280,7 @@ $('#modal-close').addEventListener('click', () => $('#modal').close());
 $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const r = $('#modal').getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) $('#modal').close(); } });
 $('#menu-button').addEventListener('click', () => { $('#sidebar').classList.add('open'); $('#scrim').classList.add('visible'); $('#menu-button').setAttribute('aria-expanded', 'true'); });
 $('#scrim').addEventListener('click', closeMenu);
-function resetChat() { generation++; busy = false; pendingQuestion = ''; answerContext = {}; cancelVoiceInput(); $('#send-button').disabled = false; $('#conversation').innerHTML = ''; showChat(); $('#message-input').value = ''; closeMenu(); $('#scroll-area').scrollTop = 0; }
+function resetChat() { pendingRequest?.abort(); pendingRequest = null; chatHistory = []; generation++; busy = false; pendingQuestion = ''; answerContext = {}; cancelVoiceInput(); $('#send-button').disabled = false; $('#conversation').innerHTML = ''; showChat(); $('#message-input').value = ''; closeMenu(); $('#scroll-area').scrollTop = 0; }
 $('#new-chat').addEventListener('click', () => { resetChat(); if (!role || !campus) renderSetup(); });
 $('#edit-profile').addEventListener('click', () => { resetChat(); renderSetup(1); });
 $('#voice-button').addEventListener('click', () => {

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, Pressable, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import campusHtml from '../../generated/campus-html';
@@ -34,7 +34,17 @@ export default function CampusScreen() {
           keyboardDisplayRequiresUserAction={false}
           automaticallyAdjustContentInsets={false}
           startInLoadingState
-          onMessage={onMessage}
+          onMessage={event => {
+            try {
+              const message = JSON.parse(event.nativeEvent.data);
+              if (message.channel === 'persona-link') {
+                const url = new URL(message.url);
+                if (url.protocol === 'https:' && (url.hostname === 'grinnell.edu' || url.hostname.endsWith('.grinnell.edu'))) void Linking.openURL(url.href).catch(() => {});
+                return;
+              }
+            } catch { /* Voice bridge validates its own messages. */ }
+            onMessage(event);
+          }}
           onLoadStart={cancelVoice}
           onError={() => { cancelVoice(); setFailed(true); }}
           onContentProcessDidTerminate={() => webview.current?.reload()}

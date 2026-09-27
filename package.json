@@ -8,9 +8,20 @@
     "dev": "node server.js",
     "test": "node --test test/*.test.js",
     "mobile": "npm --prefix mobile start",
-    "mobile:bundle": "node scripts/bundle-mobile.mjs"
+    "mobile:bundle": "node scripts/bundle-mobile.mjs",
+    "crawl": "node scripts/crawl.mjs",
+    "index:status": "node scripts/crawl.mjs --status",
+    "index:embed": "node scripts/crawl.mjs --embed",
+    "test:browser": "playwright test",
+    "test:live": "node scripts/smoke-live.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "openai": "^7.23.0",
+    "pdf-parse": "^2.4.5",
+    "robots-parser": "^3.0.1"
   }
 }

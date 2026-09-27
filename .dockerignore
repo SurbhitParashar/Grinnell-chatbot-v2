@@ -1,0 +1,10 @@
+node_modules
+mobile
+.git
+.env
+.env.*
+.data
+artifacts
+test-results
+test
+*.log
