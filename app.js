@@ -180,7 +180,7 @@ async function send(query) {
       });
       if (currentGeneration !== generation) return;
       renderGrinnellAnswer(response, result);
-      chatHistory.push({role:'user',content:query},{role:'assistant',content:result.sections.map(s=>`${s.heading}\n${s.body}`).join('\n').slice(0,6000)});
+      chatHistory.push({role:'user',content:query},{role:'assistant',content:result.sections.map(s=>[s.heading,s.body,...(s.facts||[]).map(f=>`${f.label}: ${f.value}`),s.table?[s.table.caption,s.table.columns.join(' | '),...s.table.rows.map(r=>r.join(' | '))].join('\n'):'',...(s.sourceUrls||[])].join('\n')).join('\n\n').slice(0,7000)});
       chatHistory = chatHistory.slice(-8);
     } catch (error) {
       if (currentGeneration !== generation) return;
@@ -188,7 +188,7 @@ async function send(query) {
       response.querySelector('.answer-body').innerHTML = `<div class="assistant-label">persona · Grinnell</div><h2>Let’s try that again.</h2><p class="answer-text" role="alert">${escape(error.name === 'AbortError' ? 'The request was stopped or took too long. Try again.' : error.message)}</p>${related.length?`<h3>Related pages from the index</h3><p>These are search matches, not a verified answer.</p><div class="inline-sources">${related.map(s=>`<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.title)} ↗</a>`).join('')}</div>`:''}<div class="followups"><button data-query="${escape(query)}">Retry question ↗</button><button data-connection>Connection settings</button></div>`;
     } finally {
       clearTimeout(timeout);
-      if (currentGeneration === generation) { busy = false; pendingRequest = null; $('#send-button').disabled = false; scrollDown(); }
+      if (currentGeneration === generation) { busy = false; pendingRequest = null; $('#send-button').disabled = false; response.scrollIntoView({block:'start',behavior:'smooth'}); }
     }
     return;
   }
@@ -214,13 +214,19 @@ async function send(query) {
   }
   busy = false; $('#send-button').disabled = false; scrollDown();
 }
+function grinnellDetails(section) {
+  const facts=(section.facts||[]).length?`<dl class="live-facts">${section.facts.map(f=>`<div><dt>${escape(f.label)}</dt><dd>${escape(f.value)}</dd></div>`).join('')}</dl>`:'';
+  const t=section.table;
+  const table=t?.columns?.length&&t?.rows?.length?`<div class="answer-table-wrap" role="region" aria-label="${escape(t.caption||section.heading||'Details')}" tabindex="0"><table class="answer-table"><caption>${escape(t.caption||section.heading||'Details')}</caption><thead><tr>${t.columns.map(c=>`<th scope="col">${escape(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map(c=>`<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+  return facts+table;
+}
 function renderGrinnellAnswer(response, result) {
   const allowed = new Map();
   for (const source of result.sources || []) {
     try { const url = new URL(source.url); if (url.protocol === 'https:' && (url.hostname === 'grinnell.edu' || url.hostname.endsWith('.grinnell.edu'))) allowed.set(source.url, source); } catch { /* Invalid source omitted. */ }
   }
   const dateLabel = value => { const date = new Date(value); return !Number.isNaN(date.valueOf()) ? date.toLocaleString([], {dateStyle:'medium',timeStyle:'short'}) : ''; };
-  response.querySelector('.answer-body').innerHTML = `<div class="assistant-label">persona · Grinnell <span class="answer-confidence">${result.answerStatus === 'answered' ? 'Sources found' : result.answerStatus === 'partial' ? 'Partial answer' : 'Needs more information'}</span></div><h2>${escape(result.title)}</h2>${(result.sections || []).map(section => `<section class="answer-section">${section.heading ? `<h3>${escape(section.heading)}</h3>` : ''}<p class="answer-text live-answer-text">${escape(section.body)}</p><div class="inline-sources">${(section.sourceUrls || []).filter(u=>allowed.has(u)).map(url=>`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">[${allowed.get(url).id}] ${escape(allowed.get(url).title)} ↗</a>`).join('')}</div></section>`).join('')}${result.warning ? `<p class="source-note">${escape(result.warning)}</p>` : ''}<details class="source-details"><summary>Sources & freshness · ${allowed.size}</summary>${[...allowed.values()].map(s=>`<div class="source-row"><a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${s.id}. ${escape(s.title)} ↗</a><span>${s.checkedAt ? `Page checked ${escape(dateLabel(s.checkedAt))}` : 'Found through web search · page fetch not verified'}${s.stale ? ' · Refresh failed; cached copy' : ''}</span></div>`).join('')}<p>${escape(result.freshness || '')}</p><p>Independent guide. Check official pages before acting on deadlines or policies.</p></details><div class="followups">${(result.followups || []).map(q=>`<button data-query="${escape(q)}">${escape(q)} ↗</button>`).join('')}</div>`;
+  response.querySelector('.answer-body').innerHTML = `<div class="assistant-label">persona · Grinnell <span class="answer-confidence">${result.answerStatus === 'answered' ? 'Sources found' : result.answerStatus === 'partial' ? 'Partial answer' : 'Needs more information'}</span></div><h2>${escape(result.title)}</h2>${(result.sections || []).map(section => `<section class="answer-section">${section.heading ? `<h3>${escape(section.heading)}</h3>` : ''}<p class="answer-text live-answer-text">${escape(section.body)}</p>${grinnellDetails(section)}<div class="inline-sources">${(section.sourceUrls || []).filter(u=>allowed.has(u)).map(url=>`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">[${allowed.get(url).id}] ${escape(allowed.get(url).title)} ↗</a>`).join('')}</div></section>`).join('')}${result.warning ? `<p class="source-note">${escape(result.warning)}</p>` : ''}<details class="source-details"><summary>Sources & freshness · ${allowed.size}</summary>${[...allowed.values()].map(s=>`<div class="source-row"><a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${s.id}. ${escape(s.title)} ↗</a><span>${s.checkedAt ? `Page checked ${escape(dateLabel(s.checkedAt))}` : 'Found through web search · page fetch not verified'}${s.stale ? ' · Refresh failed; cached copy' : ''}</span></div>`).join('')}<p>${escape(result.freshness || '')}</p><p>Independent guide. Check official pages before acting on deadlines or policies.</p></details><div class="followups">${(result.followups || []).map(q=>`<button data-query="${escape(q)}">${escape(q)} ↗</button>`).join('')}</div>`;
 }
 function openConnection() {
   const settings = connectionSettings();

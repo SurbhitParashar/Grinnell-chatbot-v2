@@ -1,4 +1,4 @@
-import { boundedFetch, parseSitemap, readSource, officialUrl } from './sources.js';
+import { boundedFetch, parseSitemap, readSource, officialUrl, EXTRACTION_VERSION } from './sources.js';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export class Crawler {
@@ -18,7 +18,7 @@ export class Crawler {
   async read(url, { fresh = false, signal } = {}) {
     url = officialUrl(url); if (!url) throw new Error('Only official Grinnell URLs are supported.');
     const previous = this.store.get(url);
-    if (!fresh && previous && Date.now() - Date.parse(previous.checkedAt) < 3600000) return { ...previous, cache: true };
+    if (!fresh && previous?.extractionVersion === EXTRACTION_VERSION && Date.now() - Date.parse(previous.checkedAt) < 3600000) return { ...previous, cache: true };
     if (this.inflight.has(url)) return this.inflight.get(url);
     const promise = (async () => {
       const page = await readSource(url, previous, { signal });

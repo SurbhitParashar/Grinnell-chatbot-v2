@@ -26,6 +26,13 @@ test('HTML extraction keeps useful headings, lists, dates and deep links but dro
   const p=extractHtml('<html><title>Test</title><nav>Menu clutter</nav><main><h1>Student services</h1><p>Useful words for students.</p><a href="/admission">Admissions</a><script>alert(1)</script><ul><li>First</li><li>Second</li></ul></main></html>',url);
   assert.equal(p.title,'Student services');assert.match(p.text,/First\nSecond/);assert.doesNotMatch(p.text,/Menu clutter|alert/);assert.deepEqual(p.links,['https://www.grinnell.edu/admission']);
 });
+test('calendar extraction preserves academic-year labels, spans, and contact details',()=>{
+  const p=extractHtml('<main><h1>Calendar</h1><table><caption>Academic calendar</caption><tr><th>Event</th><th>2026-27</th><th>2027-28</th></tr><tr><td rowspan="2">Break</td><td>Oct 17</td><td>Oct 16</td></tr><tr><td>Mar 13</td><td>Mar 11</td></tr></table><h2>Cafe</h2><p>123 Main St.</p><a href="mailto:cafe@grinnell.edu">Email</a><a href="/visitor-guide/dining">Restaurant addresses</a></main>',url);
+  assert.match(p.text,/Event: Break \| 2026-27: Oct 17 \| 2027-28: Oct 16/);
+  assert.match(p.text,/Event: Break \| 2026-27: Mar 13 \| 2027-28: Mar 11/);
+  assert.match(p.text,/123 Main St/);assert.match(p.text,/cafe@grinnell.edu/);
+  assert.deepEqual(p.relatedLinks,[{url:'https://www.grinnell.edu/visitor-guide/dining',title:'Restaurant addresses'}]);
+});
 test('sitemaps decode entities and refuse foreign sources',()=>{
   const p=parseSitemap('<urlset><url><loc>https://www.grinnell.edu/a?x=1&amp;y=2</loc><lastmod>2026-09-25</lastmod></url><url><loc>https://evil.test/</loc></url></urlset>');
   assert.equal(p.pages.length,1);assert.match(p.pages[0].url,/x=1&y=2/);assert.equal(p.pages[0].modified,'2026-09-25');
@@ -66,6 +73,16 @@ test('answers reject invented citations and preserve freshness distinctions',()=
   const invented=finalizeAnswer({...response,sections:[{...response.sections[0],sourceUrls:['https://www.grinnell.edu/invented']}]},evidence);assert.equal(invented.answerStatus,'not_found');
   assert.equal(currentQuestion('events tonight'),true);
 });
+test('rich answer tables and practical facts are retained only with valid section sources',()=>{
+  const details={facts:[{label:'Address',value:'123 Main St.'}],table:{caption:'Fall 2026',columns:['Date','Event'],rows:[['Oct 17, 2026','Fall break'],['malformed'],[null,'bad']]}};
+  const rich={...response,sections:[{...response.sections[0],...details}]};
+  const valid=finalizeAnswer(rich,new Map([[url,page]]));
+  assert.equal(valid.sections[0].facts[0].value,'123 Main St.');
+  assert.deepEqual(valid.sections[0].table.rows,[['Oct 17, 2026','Fall break']]);
+  const bad=finalizeAnswer(rich,new Map());assert.equal(bad.answerStatus,'not_found');assert.equal(bad.sections[0].table,undefined);
+  const unsourced=finalizeAnswer({...rich,answerStatus:'partial',sections:[{...rich.sections[0],sourceUrls:[]}]},new Map());
+  assert.deepEqual(unsourced.sections[0].facts,[]);assert.equal(unsourced.sections[0].table,null);
+});
 test('agent follows a tool call and grounds its final answer in fetched evidence',async()=>{
   const store=new SourceStore(':memory:');let round=0;
   const client={responses:{create:async body=>{
@@ -76,6 +93,18 @@ test('agent follows a tool call and grounds its final answer in fetched evidence
   }}};
   const result=await answerQuestion({question:'Tell me about dining'},{store,crawler:{read:async()=>page},client});
   assert.equal(result.answerStatus,'answered');assert.equal(result.sources[0].url,url);store.close();
+});
+test('search evidence retains a directory address beyond the matching excerpt',async()=>{
+  const store=new SourceStore(':memory:');
+  const directory={...page,text:'Campus cafe and cuisine options. '+'General campus information. '.repeat(250)+'\nCampus cafe address: 123 Main St. Phone: 555-0100.'};
+  store.save(directory);let round=0;
+  const client={hostedSearch:false,responses:{create:async body=>{
+    if(!round++)return {output:[{type:'function_call',name:'search_campus',call_id:'directory',arguments:'{"query":"cuisine"}'}]};
+    const evidence=JSON.parse(body.input.find(x=>x.type==='function_call_output').output);
+    assert.match(evidence.indexed[0].text,/123 Main St/);assert.match(evidence.indexed[0].text,/555-0100/);
+    return {output:[],output_text:JSON.stringify(response)};
+  }}};
+  await answerQuestion({question:'Tell me about campus cuisine'},{store,crawler:{read:async()=>directory},client});store.close();
 });
 test('changing questions require hosted search; search-only citations are not marked page-verified',async()=>{
   const store=new SourceStore(':memory:');

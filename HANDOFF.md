@@ -2,13 +2,21 @@
 
 Updated: 2026-09-28. Read this file first when resuming. Full runbook: GRINNELL_SYSTEM.md.
 
+## Detailed answers update (2026-09-28)
+
+- User asked for calendars directly in chat and deeper answers across topics, including restaurant addresses.
+- Added structured facts and tables to the model schema, citation-filtered response, mobile web rendering, and follow-up history. Calendar questions should show date/event rows; place questions should include address/contact/hours when published. The research prompt asks for relevant detail-page reads and explicit gaps instead of invented missing fields.
+- Expanded evidence excerpts, retained full shorter pages and contact details, added descriptive related links and optional read focus, and preserved year labels/row spans in HTML table extraction. Existing indexed pages with old extraction metadata are reprocessed on their next read.
+- Validation: 54 local tests, 12 browser tests, mobile lint/typecheck passed; mobile HTML bundle regenerated. Browser coverage includes escaped facts/tables, mobile width, and follow-up retention.
+- Live Gemini 2.5 Flash validation is currently blocked by the confirmed free-tier daily quota: GenerateRequestsPerDayPerProjectPerModel-FreeTier, value 20. Do not keep retrying that model until quota resets. A live Gemini 3.8 Flash calendar answer passed: 4 inline tables / 52 date-event rows with official registrar sources. Artifact: artifacts/detailed-calendar.json. Its rendered mobile view (artifacts/detailed-calendar-mobile.png) fits the viewport. Broad cuisine verification then hit HTTP 503; targeted place and calendar follow-up runs hit quota. Do not report those as passed. No permanent model switch was made: the app remains configured to gemini-2.5-flash and generated answers need its quota to reset.
+
 ## Gemini provider migration
 
 - User requested an alternative after OpenAI declined their card. Gemini is now the default provider. User saved GEMINI_API_KEY in ignored .env.local; never print this file or any key. AI_PROVIDER=gemini, GEMINI_MODEL=gemini-2.5-flash. OpenAI credentials are ignored in this mode; there is no automatic paid fallback.
 - Google model discovery and basic generation authenticated successfully. Gemini 3.8 Flash repeatedly returned HTTP 503 during longer research calls, so the default was changed to Gemini 2.5 Flash after it completed a real calendar question in 17 seconds with two official sources. Artifact: artifacts/live-answer.json. The cited 2026-27 dates were compared with the fetched five-year calendar text.
 - Gemini uses the existing full-text index, URL catalogue, and live HTML/PDF page tools. It preserves function call IDs and opaque thought signatures across rounds, separates tool research from schema-constrained final synthesis, and retries one transient 5xx failure. Quota failures are not automatically retried. Provider error bodies and credentials are not exposed.
 - No Gemini hosted Google Search integration or semantic embeddings yet. Gemini does not make OpenAI embedding calls. Legacy OpenAI mode remains explicitly selectable with AI_PROVIDER=openai; its previous account had credit_balance_exhausted.
-- Current questions refresh search hits before treating them as evidence. Citation checks reject unknown URLs. Plain-language answers default to under 250 words; calendar-location questions should not dump all dates.
+- Current questions refresh search hits before treating them as evidence. Citation checks reject unknown URLs. Superseded by the detailed-answer work below: answers now include practical information and inline tables rather than favoring brief link summaries.
 - Validation: 51 unit/controller/backend tests, 11 mobile browser fixture tests, mobile lint and typecheck passed; mobile HTML bundle regenerated. Real mobile-size Chrome UI test passed with Gemini: calendar answer, official clickable source, and no horizontal overflow. Artifacts: artifacts/gemini-live-browser.json and artifacts/gemini-live-mobile.png. A real private-record question returned not_found and did not invent grades or a roommate phone number (artifacts/gemini-live-privacy.json). One contextual citation was weak (IPOP for academic-record access); source-provenance validation is not entailment validation, and broader citation-quality evaluation remains pending. Fixture tests are not live answer-quality evaluations.
 
 ## Grinnell implementation checkpoint
@@ -27,7 +35,7 @@ Updated: 2026-09-28. Read this file first when resuming. Full runbook: GRINNELL_
 2. Verify /api/health shows provider=gemini, model=gemini-2.5-flash, configured=true. Gemini free-tier availability and quotas are controlled by Google AI Studio; do not assume unlimited usage or zero provider retention.
 3. Inspect the live artifacts, then evaluate evals/grinnell.json with the real provider, including unknown events, private records, follow-ups, archived dates, and adversarial pages. A smoke pass is not a comprehensive quality guarantee.
 4. Grow source coverage with npm run crawl -- --limit=500. Crawling has no AI cost. Do not run index:embed in Gemini mode; it explicitly explains that embeddings require the optional OpenAI provider.
-5. Embedded calendars (including /25-live-calendar which opts out), authenticated records, scanned PDFs, and third-party sources need dedicated adapters. Never invent missing facts. HTML table extraction currently preserves row order but could benefit from explicit column labels.
+5. Embedded calendars (including /25-live-calendar which opts out), authenticated records, scanned PDFs, and third-party sources need dedicated adapters. Never invent missing facts. HTML tables now preserve column labels and spans; complex multi-level or nested tables still warrant manual checks.
 6. For hosted mobile access, deploy the backend with HTTPS and persistent storage, configure the assistant access code, rebuild the Expo APK, and physically test speech. Public multi-user launch also needs per-user authentication, shared rate limits, and operational monitoring.
 
 Useful commands: npm start; npm run index:status; npm run test:live; npm test; npm run mobile:bundle; npm run test:browser; npm --prefix mobile run lint; npm --prefix mobile run typecheck.

@@ -4,6 +4,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 export const AGENT = 'PersonaCampusBot/1.0';
+export const EXTRACTION_VERSION = 2;
 const robotCache = new Map();
 const skip = /\.(?:jpg|jpeg|png|gif|webp|svg|mp[34]|mov|zip|css|js|woff2?|ico|xlsx?|docx?)$/i;
 export function officialUrl(value, base = 'https://www.grinnell.edu/') {
@@ -67,16 +68,48 @@ export function extractHtml(html, url) {
   $('script,style,nav,header,footer,noscript,svg,form,[aria-hidden="true"],.breadcrumb,.visually-hidden').remove();
   const main = $('main').first().length ? $('main').first() : $('[role="main"]').first().length ? $('[role="main"]').first() : $('body');
   const links = [...new Set(main.find('a[href]').map((_, a) => officialUrl($(a).attr('href'), url)).get().filter(Boolean))];
+  const relatedLinks = main.find('a[href]').map((_, a) => ({url:officialUrl($(a).attr('href'),url),title:$(a).text().trim().replace(/\s+/g,' ')})).get().filter(a=>a.url);
+  main.find('br').replaceWith('\n');
+  // Preserve column meaning in every row, even when a long table is chunked.
+  // Expand spans so a date cannot silently move into the next academic year.
+  main.find('table').each((_, table) => {
+    const grid=[]; const headings=[];
+    $(table).find('tr').each((rowIndex, tr) => {
+      grid[rowIndex] ||= []; let column=0;
+      $(tr).children('td,th').each((__, cell) => {
+        while(grid[rowIndex][column]!==undefined) column++;
+        const value=$(cell).text().trim().replace(/\s+/g,' ');
+        const rows=Math.min(100,Math.max(1,Number($(cell).attr('rowspan'))||1));
+        const cols=Math.min(30,Math.max(1,Number($(cell).attr('colspan'))||1));
+        for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) {grid[rowIndex+r] ||= [];grid[rowIndex+r][column+c]=value;}
+        column+=cols;
+      });
+      headings[rowIndex]=$(tr).children('th').length>0&&!$(tr).children('td').length;
+    });
+    let labels=[];
+    const lines=grid.map((row,i)=>{
+      if(headings[i]) {labels=row;return row.join(' | ');}
+      return row.map((value,c)=>labels[c]?`${labels[c]}: ${value}`:value).join(' | ');
+    });
+    const caption=$(table).find('caption').first().text().trim();
+    $(table).replaceWith($('<pre></pre>').text(`\n${caption}\n${lines.join('\n')}\n`));
+  });
+  // Some contact blocks label an email link merely "Email".
+  main.find('a[href^="mailto:"],a[href^="tel:"]').each((_,a)=>{
+    const value=$(a).attr('href').replace(/^(mailto:|tel:)/,'').split('?')[0];
+    if(!$(a).text().includes(value)) $(a).append(` (${value})`);
+  });
   main.find('p,div,li,h1,h2,h3,h4,tr,section,article,br').each((_, el) => { $(el).prepend('\n'); });
   const text = main.text().replace(/[ \t\r]+/g, ' ').replace(/\n\s*\n/g, '\n').trim().slice(0, 160000);
-  return { title, text, links, modified, noindex: /noindex|none/i.test(robots) };
+  return { title, text, links, relatedLinks, modified, noindex: /noindex|none/i.test(robots) };
 }
 export async function readSource(url, previous, { force = false, signal } = {}) {
   if (!officialUrl(url)) throw new Error('Unsupported source URL.');
   if (!await robotsAllowed(url, signal)) throw Object.assign(new Error('This page is excluded by the website’s robots policy.'), {unindex:true});
   const headers = {};
-  if (!force && previous?.etag) headers['If-None-Match'] = previous.etag;
-  if (!force && previous?.lastModified) headers['If-Modified-Since'] = previous.lastModified;
+  const reuse = !force && previous?.extractionVersion === EXTRACTION_VERSION;
+  if (reuse && previous?.etag) headers['If-None-Match'] = previous.etag;
+  if (reuse && previous?.lastModified) headers['If-Modified-Since'] = previous.lastModified;
   const result = await boundedFetch(url, { headers, signal });
   if (result.url !== url && !await robotsAllowed(result.url, signal)) throw Object.assign(new Error('Redirected page is excluded by robots policy.'), {unindex:true});
   const checkedAt = new Date().toISOString();
@@ -94,7 +127,7 @@ export async function readSource(url, previous, { force = false, signal } = {}) 
   else throw new Error('Only HTML and PDF sources are indexed.');
   if (page.noindex) throw Object.assign(new Error('Source opts out of indexing.'), {unindex:true});
   if (page.text.length < 100) throw new Error('Not enough readable content; this page may need JavaScript or sign-in.');
-  return { ...page, url: result.url, checkedAt, fetchedAt: checkedAt, etag: result.headers.get('etag'), lastModified: result.headers.get('last-modified'), contentType };
+  return { ...page, extractionVersion: EXTRACTION_VERSION, url: result.url, checkedAt, fetchedAt: checkedAt, etag: result.headers.get('etag'), lastModified: result.headers.get('last-modified'), contentType };
 }
 export function parseSitemap(xml) {
   const $ = load(xml, { xmlMode: true });

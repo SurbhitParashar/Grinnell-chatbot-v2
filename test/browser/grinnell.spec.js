@@ -29,3 +29,22 @@ test('new conversation aborts an in-flight Grinnell answer',async({page})=>{
   await selectGrinnell(page);await page.getByRole('textbox',{name:'Your question'}).fill('What is tuition?');await page.getByRole('button',{name:'Send message'}).click();await expect(page.locator('.thinking')).toBeVisible();
   await page.getByRole('button',{name:'Open menu'}).click();await page.getByRole('button',{name:'New conversation'}).click();unblock?.();await expect(page.locator('.assistant-message')).toHaveCount(0);await expect(page.getByRole('button',{name:'Send message'})).toBeEnabled();
 });
+
+test('calendar tables and place details render in chat and survive follow-up context',async({page})=>{
+  const rich={...result,title:'Your campus details',sections:[
+    {heading:'Fall 2026 calendar',body:'Key dates for the fall semester.',facts:[],table:{caption:'Fall 2026',columns:['Date','Event'],rows:[['Oct 17, 2026','Fall break begins'],['Dec 14, 2026','Exam week begins']]},sourceUrls:[source]},
+    {heading:'Campus cafe',body:'Published visitor information.',facts:[{label:'Address',value:'123 Main St.'},{label:'Hours',value:'Not published <img src=x onerror="window.hacked=true">'}],table:null,sourceUrls:[source]},
+  ]};
+  const calls=[];
+  await page.route('**/api/chat',route=>{calls.push(route.request().postDataJSON());return route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'answer',answer:rich})+'\n'});});
+  await selectGrinnell(page);await page.getByRole('textbox',{name:'Your question'}).fill('Show calendar and cafe details');await page.getByRole('button',{name:'Send message'}).click();
+  await expect(page.getByRole('table')).toContainText('Oct 17, 2026');
+  await expect(page.getByRole('columnheader',{name:'Event',exact:true})).toBeVisible();
+  await expect(page.locator('.live-facts')).toContainText('123 Main St.');
+  expect(await page.evaluate(()=>window.hacked)).toBeUndefined();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('button',{name:'How do meal plans work?'}).click();
+  await expect(page.locator('.assistant-message')).toHaveCount(2);
+  expect(calls[1].history[1].content).toContain('Oct 17, 2026 | Fall break begins');
+  expect(calls[1].history[1].content).toContain('Address: 123 Main St.');
+});
