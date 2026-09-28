@@ -224,7 +224,7 @@ function renderGrinnellAnswer(response, result) {
 }
 function openConnection() {
   const settings = connectionSettings();
-  $('#modal-content').innerHTML = `<h2>Connect Persona</h2><p id="connection-health">Checking the assistant…</p><form id="connection-form" class="registration-form"><label>Persona server URL<input id="server-url" value="${escape(settings.base)}" placeholder="${window.PERSONA_NATIVE ? 'https://your-persona-server.com' : 'Leave blank for this website'}" type="url" /></label><label>Assistant access code<input id="server-access" type="password" autocomplete="off" placeholder="${settings.hasAccess ? 'Enter code again to keep it' : 'Only if your server requires it'}" /></label><p>Use your app’s access code here, never an OpenAI API key.</p><button class="primary-button" type="submit">Save connection</button></form>`;
+  $('#modal-content').innerHTML = `<h2>Connect Persona</h2><p id="connection-health">Checking the assistant…</p><form id="connection-form" class="registration-form"><label>Persona server URL<input id="server-url" value="${escape(settings.base)}" placeholder="${window.PERSONA_NATIVE ? 'https://your-persona-server.com' : 'Leave blank for this website'}" type="url" /></label><label>Assistant access code<input id="server-access" type="password" autocomplete="off" placeholder="${settings.hasAccess ? 'Enter code again to keep it' : 'Only if your server requires it'}" /></label><p>Use your app’s access code here, never an AI provider API key.</p><button class="primary-button" type="submit">Save connection</button></form>`;
   $('#modal').showModal();
   assistantHealth().then(h=>{const el=$('#connection-health');if(el)el.textContent=h.needsConnection?'Enter your hosted Persona server URL.':`${h.configured ? 'Assistant configured' : 'Server needs an API key'} · ${h.index?.pages || 0} pages indexed · ${h.index?.discovered || 0} URLs discovered. ${h.refresh?.enabled ? 'Scheduled refresh is enabled.' : 'Scheduled refresh is off.'}`;}).catch(()=>{const el=$('#connection-health');if(el)el.textContent='Cannot reach the server. Check the URL and connection.';});
 }
@@ -236,7 +236,7 @@ document.addEventListener('click', event => {
 document.addEventListener('submit', event => {
   if (event.target.id !== 'connection-form') return;
   event.preventDefault();
-  try { const access=$('#server-access').value.trim(); if(access.startsWith('sk-')) throw new Error('Do not enter API keys here. They belong only on the server.');configureConnection($('#server-url').value.trim(),access);$('#modal').close();toast('Connection saved.'); }
+  try { const access=$('#server-access').value.trim(); if(/^(sk-|AIza|gsk_)/.test(access)) throw new Error('Do not enter API keys here. They belong only on the server.');configureConnection($('#server-url').value.trim(),access);$('#modal').close();toast('Connection saved.'); }
   catch(error){toast(error.message);}
 });
 function openRegistration(id) {

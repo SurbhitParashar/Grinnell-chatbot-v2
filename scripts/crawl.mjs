@@ -9,7 +9,7 @@ const store=new SourceStore();
 try {
   if(args.includes('--status')) console.log(JSON.stringify(store.stats(),null,2));
   else if(args.includes('--embed')) {
-    const client=makeClient(); if(!client) throw new Error('Configure OPENAI_API_KEY in .env.local first.');
+    const client=makeClient(); if(!client) throw new Error('Configure the selected provider API key in .env.local first.');
     console.log(`Embedded ${await embedPages(store,client,{limit})} pages.`);
   } else {
     const crawler=new Crawler(store);

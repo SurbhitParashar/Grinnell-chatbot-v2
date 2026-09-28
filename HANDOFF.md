@@ -1,30 +1,36 @@
-# Persona Campus — working status
+# Persona Campus - working status
 
-Updated: 2026-09-27. Read this file first when resuming. Full runbook: `GRINNELL_SYSTEM.md`.
+Updated: 2026-09-28. Read this file first when resuming. Full runbook: GRINNELL_SYSTEM.md.
+
+## Gemini provider migration
+
+- User requested an alternative after OpenAI declined their card. Gemini is now the default provider. User saved GEMINI_API_KEY in ignored .env.local; never print this file or any key. AI_PROVIDER=gemini, GEMINI_MODEL=gemini-2.5-flash. OpenAI credentials are ignored in this mode; there is no automatic paid fallback.
+- Google model discovery and basic generation authenticated successfully. Gemini 3.8 Flash repeatedly returned HTTP 503 during longer research calls, so the default was changed to Gemini 2.5 Flash after it completed a real calendar question in 17 seconds with two official sources. Artifact: artifacts/live-answer.json. The cited 2026-27 dates were compared with the fetched five-year calendar text.
+- Gemini uses the existing full-text index, URL catalogue, and live HTML/PDF page tools. It preserves function call IDs and opaque thought signatures across rounds, separates tool research from schema-constrained final synthesis, and retries one transient 5xx failure. Quota failures are not automatically retried. Provider error bodies and credentials are not exposed.
+- No Gemini hosted Google Search integration or semantic embeddings yet. Gemini does not make OpenAI embedding calls. Legacy OpenAI mode remains explicitly selectable with AI_PROVIDER=openai; its previous account had credit_balance_exhausted.
+- Current questions refresh search hits before treating them as evidence. Citation checks reject unknown URLs. Plain-language answers default to under 250 words; calendar-location questions should not dump all dates.
+- Validation: 51 unit/controller/backend tests, 11 mobile browser fixture tests, mobile lint and typecheck passed; mobile HTML bundle regenerated. Real mobile-size Chrome UI test passed with Gemini: calendar answer, official clickable source, and no horizontal overflow. Artifacts: artifacts/gemini-live-browser.json and artifacts/gemini-live-mobile.png. A real private-record question returned not_found and did not invent grades or a roommate phone number (artifacts/gemini-live-privacy.json). One contextual citation was weak (IPOP for academic-record access); source-provenance validation is not entailment validation, and broader citation-quality evaluation remains pending. Fixture tests are not live answer-quality evaluations.
 
 ## Grinnell implementation checkpoint
 
-- **Implemented:** persistent sitemap/link discovery, resumable polite HTML/PDF crawler, official-domain/robots/noindex restrictions, chunked SQLite FTS5 search, ranked URL discovery, optional page embeddings with rank fusion, change detection and conditional refresh, scheduled recrawling, and deletion/opt-out invalidation.
-- **Implemented:** server-side Responses API research loop using GPT-6 Astra, official-domain web search, local search/read tools, strict structured answers, source provenance checks, current-date instructions, bounded research, and follow-up context.
-- **Implemented:** Grinnell campus choice, 45 live-question prompts, streamed progress, per-section source links and check times, explicit partial/unknown answers, retry/connection UI, source matches on provider failure, cancellation, and official visitor-guide map behavior. Demo answers never substitute for Grinnell answers.
-- **Implemented:** local-only server default, origin checks, optional access code required for LAN/public binding, rate/concurrency/body limits, Dockerfile (not built), tests, and evaluation questions.
-- **Actual local corpus after two crawl batches:** 267 pages / 832 chunks; 7,543 URLs discovered; 48 failed/skipped URLs. This is partial coverage, not the complete site. Data is retained in ignored `.data/grinnell.sqlite`; use `npm run index:status` for newer numbers. A server refresh may advance these counts.
-- **Blocking external condition:** user's key is saved with explicit permission in ignored `.env.local`. Model metadata request authenticated and confirmed access to `gpt-6-astra`. The actual Responses request returned HTTP 429, `credit_balance_exhausted`. Do not misreport this as a transient rate limit, authentication failure, or a passed live answer test. No repeated paid retries until billing changes.
-- **Not yet verified:** generated-answer quality and full live tool-loop/schema behavior; no embeddings generated (billing blocked). Browser AI answers are fixtures. Live smoke command is ready for after billing is funded.
-- **Validation:** 44 unit/controller/backend tests (27 original + 17 Grinnell), 11 browser tests, mobile lint and typecheck passed. Latest backend run includes opt-out invalidation and deep-page passage retrieval. Grinnell browser responses are mocked fixtures; funded live generation remains unverified.
-- Local web server started at http://127.0.0.1:3000 with default hourly refresh enabled. It may need restarting in a later session (`npm start`). Logs are ignored under `artifacts/server.log` and `artifacts/server-errors.log`. No public deployment.
-- **Native app:** latest source handles Grinnell connections and opens official citations in the system browser. The downloadable APK below is still the PRE-Grinnell demo build. No new APK or public deployment has been produced.
+- Persistent sitemap/link discovery, resumable polite HTML/PDF crawler, official-domain/robots/noindex restrictions, SQLite FTS5 chunk search, ranked URL discovery, student-query aliases, content change detection, scheduled refresh, and deletion/opt-out invalidation.
+- Research loop with local search/read tools, strict structured answers, source provenance checks, current-date instructions, bounded research, and follow-up context. Legacy OpenAI mode additionally supports official-domain hosted web search.
+- Grinnell onboarding, 45 topic prompts, streamed progress, per-section sources and check times, explicit unknown/partial answers, retry/connection UI, source matches on provider failure, cancellation, and official visitor-guide map. Grinnell never falls back to fictional demo answers.
+- Local-only server default, origin checks, access code required for LAN/public binding, request/rate/concurrency limits, Dockerfile (not built), and evaluation question bank.
+- Local corpus exceeds 328 pages and 7,611 discovered URLs; use npm run index:status for current counts. This is partial coverage, not the complete website. Data is retained in ignored .data/grinnell.sqlite. Zero semantic embeddings.
+- Server: http://127.0.0.1:3000, hourly refresh enabled. Logs: artifacts/server.log and artifacts/server-errors.log. Restart with npm start if needed. No public deployment.
+- Native source includes Grinnell connections and external citations. The downloadable APK below is still the PRE-Grinnell demo build. No updated APK has been built.
 
 ## Resume in this order
 
-1. Check `git status`, this file, and `GRINNELL_SYSTEM.md`. Do not redo the baseline demo or recreate the API key. Never print `.env.local`.
-2. User should rotate the chat-exposed key and add API credits at https://platform.openai.com/settings/organization/billing. Current key creation/reuse decision is already resolved; do not ask it again. A replacement can be configured locally.
-3. Run `npm run test:live` after funding. Inspect `artifacts/live-answer.json`; verify source facts, dates and tool/schema compatibility. Then evaluate `evals/grinnell.json`, including privacy, unknown events, followups, and adversarial cases.
-4. Resume coverage with `npm run crawl -- --limit=500` (no AI cost); run `npm run index:embed -- --limit=200` after billing is funded. Do not confuse discovered URLs with indexed pages or call this complete website coverage.
-5. Dynamic/embedded calendars (including `/25-live-calendar`, which opts out of indexing), authenticated records, scanned PDFs, and third-party systems need source-specific work; never invent missing information.
-6. For hosted mobile use, deploy backend with HTTPS and persistent storage, configure access code, rebuild Expo APK, and physically test speech. Public multi-user launch also needs per-user auth, shared rate limits, cost monitoring and operational checks.
+1. Check git status, this file, and GRINNELL_SYSTEM.md. Preserve the existing credentials and corpus. Never print .env.local; never ask the user to paste keys into chat.
+2. Verify /api/health shows provider=gemini, model=gemini-2.5-flash, configured=true. Gemini free-tier availability and quotas are controlled by Google AI Studio; do not assume unlimited usage or zero provider retention.
+3. Inspect the live artifacts, then evaluate evals/grinnell.json with the real provider, including unknown events, private records, follow-ups, archived dates, and adversarial pages. A smoke pass is not a comprehensive quality guarantee.
+4. Grow source coverage with npm run crawl -- --limit=500. Crawling has no AI cost. Do not run index:embed in Gemini mode; it explicitly explains that embeddings require the optional OpenAI provider.
+5. Embedded calendars (including /25-live-calendar which opts out), authenticated records, scanned PDFs, and third-party sources need dedicated adapters. Never invent missing facts. HTML table extraction currently preserves row order but could benefit from explicit column labels.
+6. For hosted mobile access, deploy the backend with HTTPS and persistent storage, configure the assistant access code, rebuild the Expo APK, and physically test speech. Public multi-user launch also needs per-user authentication, shared rate limits, and operational monitoring.
 
-Useful commands: `npm start`; `npm run index:status`; `npm test`; `npm run mobile:bundle`; `npm run test:browser`; `npm --prefix mobile run lint`; `npm --prefix mobile run typecheck`.
+Useful commands: npm start; npm run index:status; npm run test:live; npm test; npm run mobile:bundle; npm run test:browser; npm --prefix mobile run lint; npm --prefix mobile run typecheck.
 
 ## Current app checkpoint
 

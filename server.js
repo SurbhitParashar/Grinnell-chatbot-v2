@@ -33,7 +33,7 @@ export function createApp({store=new SourceStore(),crawler=new Crawler(store),cl
       if(origin&&!sameOrigin&&origin!==config.publicOrigin&&!(origin==='null'&&apiToken)) {json(403,{error:'Origin is not permitted.'});return;}
       if(origin) {res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');}
       if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});res.end();return;}
-      if(pathname==='/api/health'&&req.method==='GET') {json(200,{college:'Grinnell College',configured:!!client,authenticationRequired:!!apiToken,model:config.model,index:store.stats(),refresh:{enabled:config.autoRefresh,minutes:config.refreshMinutes,running:crawler.running}});return;}
+      if(pathname==='/api/health'&&req.method==='GET') {json(200,{college:'Grinnell College',configured:!!client,authenticationRequired:!!apiToken,provider:config.provider,model:config.model,index:store.stats(),refresh:{enabled:config.autoRefresh,minutes:config.refreshMinutes,running:crawler.running}});return;}
       const addr=req.socket.remoteAddress||'unknown',now=Date.now();
       if(rates.size>10000) for(const [k,v]of rates) if(now-v.start>60000)rates.delete(k);
       let rate=rates.get(addr);if(!rate||now-rate.start>60000){rate={start:now,count:0};rates.set(addr,rate);}
@@ -53,7 +53,7 @@ export function createApp({store=new SourceStore(),crawler=new Crawler(store),cl
         const result=await answer({question:body.question.trim(),history:body.history||[],role:body.role||'Student',signal:abort.signal,onProgress:message=>emit({type:'status',message})},{store,crawler,client});
         emit({type:'answer',answer:result});
       }catch(e){
-        const message=abort.signal.aborted?'The request took too long. Try a more specific question.':['credit_balance_exhausted','insufficient_quota'].includes(e.code)?'AI answers are paused because the server’s OpenAI account has no available API credit. The app owner needs to add credit in OpenAI billing.':e.status===401?'The server API key was rejected. Ask the app owner to replace it.':e.status===429?'The AI provider has reached a rate or spending limit. Ask the app owner to check usage limits.':e.status===404?'The configured AI model is unavailable for this project. Ask the app owner to check OPENAI_MODEL.':e.code==='NOT_CONFIGURED'?e.message:'The sources or AI service could not be reached. Please retry; no demo answer was substituted.';
+        const message=abort.signal.aborted?'The request took too long. Try a more specific question.':['credit_balance_exhausted','insufficient_quota'].includes(e.code)?'AI answers are paused because the server’s OpenAI account has no available API credit. The app owner needs to check the provider billing settings.':e.code==='GEMINI_QUOTA'?'The Gemini request or token quota has been reached. Wait before retrying and check the project limits in Google AI Studio.':e.status===401?'The server API key was rejected. Ask the app owner to replace it.':e.status===403?'The provider denied access. Ask the app owner to check the API key and project permissions.':e.status===429?'The AI provider has reached a rate or spending limit. Ask the app owner to check usage limits.':e.status===503?'The AI provider is temporarily busy. Please try again shortly.':e.status===404?'The configured AI model is unavailable for this project. Ask the app owner to check the selected provider model setting.':e.code==='NOT_CONFIGURED'?e.message:'The sources or AI service could not be reached. Please retry; no demo answer was substituted.';
         emit({type:'error',message,sources:store.search(body.question,5).map(s=>({url:s.url,title:s.title,checkedAt:s.checkedAt}))});
         console.error(JSON.stringify({event:'answer_failed',status:e.status||null,code:e.code||e.name||'Error'}));
       }finally{clearTimeout(timeout);active--;res.end();}
@@ -69,7 +69,7 @@ export function createApp({store=new SourceStore(),crawler=new Crawler(store),cl
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const host=process.env.HOST||'127.0.0.1';
-  if(!['127.0.0.1','localhost','::1'].includes(host)&&!config.apiToken) throw new Error('Set PERSONA_API_TOKEN before exposing the paid assistant outside localhost.');
+  if(!['127.0.0.1','localhost','::1'].includes(host)&&!config.apiToken) throw new Error('Set PERSONA_API_TOKEN before exposing the assistant outside localhost.');
   const {server,crawler}=createApp();
   server.listen(Number(process.env.PORT)||3000,host,()=>console.log(`Persona running at http://${host}:${Number(process.env.PORT)||3000}`));
   if(config.autoRefresh) {

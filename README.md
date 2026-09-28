@@ -2,7 +2,7 @@
 
 The app now offers **Grinnell College** for official-source research alongside the original demo campuses. Run `npm start` with Node 24, then open http://127.0.0.1:3000. Read [GRINNELL_SYSTEM.md](GRINNELL_SYSTEM.md) for setup, indexing, freshness, tests, hosting, and current limitations; [HANDOFF.md](HANDOFF.md) tracks exactly where to resume.
 
-**Current blocker:** the configured OpenAI account returned `credit_balance_exhausted`. Crawling and source indexing work, but generated answers and embeddings need available API credit. The downloadable APK below is the earlier demo build, not the new Grinnell build.
+**AI provider:** Gemini Flash is now the default, with a free API tier subject to quotas. Configure `GEMINI_API_KEY` in server-only `.env.local`; see the runbook for setup and latest verification. Grinnell crawling and live page reads work independently of OpenAI billing. The downloadable APK below remains the earlier demo build.
 
 ---
 
