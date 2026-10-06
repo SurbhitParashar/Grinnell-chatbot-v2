@@ -1,5 +1,8 @@
 import OpenAI from 'openai';
 import { GeminiClient } from './gemini.js';
+import { OpenRouterClient } from './openrouter.js';
+import { GroqClient } from './groq.js';
+import { compactResearchInput } from './research-context.js';
 import { config } from './config.js';
 import { officialUrl } from './sources.js';
 import { retrieve } from './retrieval.js';
@@ -9,7 +12,7 @@ export const answerSchema = {
   type:'object',additionalProperties:false,required:['title','answerStatus','sections','followups'],properties:{
     title:{type:'string'},answerStatus:{type:'string',enum:['answered','partial','not_found']},
     sections:{type:'array',items:{type:'object',additionalProperties:false,required:['heading','body','facts','table','sourceUrls'],properties:{
-      heading:{type:'string'},body:{type:'string'},sourceUrls:{type:'array',items:{type:'string'}},
+      heading:{type:'string'},body:{type:'string',description:'Short explanatory prose only. Never put a Markdown table here; use table for rows and columns.'},sourceUrls:{type:'array',items:{type:'string'},description:'Retrieved URLs supporting ALL details in this section, including every fact and table cell. Cite multiple pages when necessary.'},
       facts:{type:'array',items:{type:'object',additionalProperties:false,required:['label','value'],properties:{label:{type:'string'},value:{type:'string'}}}},
       table:{anyOf:[{type:'null'},{
         type:'object',additionalProperties:false,required:['caption','columns','rows'],
@@ -25,6 +28,8 @@ const functions = [
 ];
 export function makeClient(settings = config) {
   if (!settings.apiKey) return null;
+  if (settings.provider === 'groq') return new GroqClient({apiKey:settings.apiKey});
+  if (settings.provider === 'openrouter') return new OpenRouterClient({apiKey:settings.apiKey});
   return settings.provider === 'gemini' ? new GeminiClient({apiKey:settings.apiKey}) : new OpenAI({apiKey:settings.apiKey,timeout:90000,maxRetries:1});
 }
 export function currentQuestion(q) { return /\b(today|tonight|tomorrow|now|latest|current|deadlines?|when|hours|open|events?|schedules?|fees?|tuition|menus?|calendars?|registration|this week|this semester)\b/i.test(q); }
@@ -77,11 +82,11 @@ export function finalizeAnswer(raw, evidence, { question, webSearchUsed = false,
 }
 
 export async function answerQuestion({question,history=[],role='Student',signal,onProgress=()=>{}}, {store,crawler,client=makeClient(),model=config.model}) {
-  if (!client) { const e=new Error(`The Grinnell assistant needs ${config.provider === 'gemini' ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY'} configured in the server's .env.local file. Demo answers are not used for Grinnell.`); e.code='NOT_CONFIGURED'; throw e; }
+  if (!client) { const e=new Error(`The Grinnell assistant needs ${{groq:'GROQ_API_KEY',gemini:'GEMINI_API_KEY',openrouter:'OPENROUTER_API_KEY',openai:'OPENAI_API_KEY'}[config.provider]} configured in the server's .env.local file. Demo answers are not used for Grinnell.`); e.code='NOT_CONFIGURED'; throw e; }
   const hostedSearch = client.hostedSearch !== false;
-  const evidence=new Map(); let webSearchUsed=false; let calls=0;
+  const evidence=new Map(); const researchPages=new Map(); const researchNotes=[]; let webSearchUsed=false; let calls=0;
   const retrievalQuery=[question,...history.filter(x=>x.role==='user').slice(-2).reverse().map(x=>x.content)].join(' ').slice(0,2000);
-  const record=(page,method='page',focus=retrievalQuery)=>{evidence.set(page.url,{...page,method});return {url:page.url,title:page.title,text:relevantPassages(page.text,focus),checkedAt:page.checkedAt,modified:page.modified,links:page.links?.slice(0,60),relatedLinks:page.relatedLinks?.slice(0,60)};};
+  const record=(page,method='page',focus=retrievalQuery)=>{evidence.set(page.url,{...page,method});researchPages.set(page.url,{...page,focus});return {url:page.url,title:page.title,text:relevantPassages(page.text,focus),checkedAt:page.checkedAt,modified:page.modified,links:page.links?.slice(0,60),relatedLinks:page.relatedLinks?.slice(0,60)};};
   onProgress('Searching the Grinnell index…');
   const hits=await retrieve(retrievalQuery,store,client,{signal});
   const urls=[...new Set([...hits.map(p=>p.url),...store.candidates(retrievalQuery,5).map(p=>p.url)])].slice(0,3);
@@ -97,12 +102,13 @@ export async function answerQuestion({question,history=[],role='Student',signal,
   for (let round=0;round<5;round++) {
     signal?.throwIfAborted();
     onProgress(round?'Following sources and checking details…':'Checking official Grinnell sources…');
-    const mustSearch=round===0 && (currentQuestion(question)||!initial.length);
-    const response=await client.responses.create({model,instructions,input,store:false,reasoning:{effort:'low'},max_output_tokens:10000,
+    const mustSearch=round===0 && (!initial.length || (currentQuestion(question) && !client.compactResearch));
+    const requestInput=client.compactResearch?compactResearchInput({question,history,pages:[...researchPages.values()],notes:researchNotes,query:retrievalQuery}):input;
+    const response=await client.responses.create({model,instructions,input:requestInput,store:false,reasoning:{effort:'low'},max_output_tokens:10000,
       tools:[...functions,...(hostedSearch?[{type:'web_search',filters:{allowed_domains:['grinnell.edu']},external_web_access:true}]:[])],
       tool_choice:round===4?'none':mustSearch?(hostedSearch?{type:'web_search'}:{type:'function',name:'search_campus'}):'auto',max_tool_calls:6,
       include:['web_search_call.action.sources','reasoning.encrypted_content'],
-      text:{format:{type:'json_schema',name:'campus_answer',strict:true,schema:answerSchema}}},{signal});
+      text:{format:{type:'json_schema',name:'campus_answer',strict:true,schema:answerSchema}}},{signal,onProgress});
     if (response.status==='incomplete') throw new Error('Research reached its response limit. Try a narrower question.');
     for (const item of response.output||[]) {
       if(item.type==='web_search_call') {
@@ -140,10 +146,18 @@ export async function answerQuestion({question,history=[],role='Student',signal,
             } else indexed.push(record(store.get(p.url)||p,'indexed',String(args.query)));
           }
           result={indexed,discovered:store.candidates(args.query,8)};
-        } else if(call.name==='read_campus_page') result=record(await crawler.read(args.url,{fresh:true,signal}),'page',`${String(args.focus||'').slice(0,500)} ${retrievalQuery}`);
+        } else if(call.name==='read_campus_page') {
+          const page=await crawler.read(args.url,{fresh:true,signal});
+          // Put explicitly requested evidence first in the next compact prompt.
+          const previous=[...researchPages.entries()].filter(([url])=>url!==page.url);
+          researchPages.clear();
+          result=record(page,'page',`${String(args.focus||'').slice(0,500)} ${retrievalQuery}`);
+          previous.forEach(([url,value])=>researchPages.set(url,value));
+        }
         else throw new Error('Unknown tool.');
       } catch(e) {result={error:e.message};}
       input.push({type:'function_call_output',call_id:call.call_id,output:JSON.stringify(result)});
+      researchNotes.push({name:call.name,arguments:call.arguments,result:result.error?{error:result.error}:result.indexed?{indexed:result.indexed.map(p=>p.url),discovered:result.discovered?.slice(0,5)}:{read:result.url}});
     }
   }
   throw new Error('Research limit reached. Please ask a narrower question.');

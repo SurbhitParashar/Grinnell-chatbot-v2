@@ -1,6 +1,40 @@
 # Persona Campus - working status
 
-Updated: 2026-09-28. Read this file first when resuming. Full runbook: GRINNELL_SYSTEM.md.
+Updated: 2026-10-07. Read this file first when resuming. Full runbook: GRINNELL_SYSTEM.md.
+
+## Active free provider: Groq (2026-10-07)
+
+- User requested a free alternative. Reused the Groq key now present in ignored `.env.local`; set `AI_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-120b`, and made Groq the repository default. No keys were printed, no billing changed, and no paid/provider fallback enabled. GPT-OSS runs directly on Groq; OpenAI billing is not involved.
+- The old native-tool Groq path failed HTTP 400 (`tool_use_failed`, phantom JSON tool). Replaced the active path with `backend/groq.js`: strict JSON requests either local research tools or a complete rich answer in one call. Medium reasoning, 3,500-token output ceiling. OpenRouter retains its separate adapter; other providers are explicitly selectable only.
+- `backend/research-context.js` bounds history/evidence, removes repeated page payloads, ranks long-page excerpts and retains opening table headings. Focused page reads can obtain omitted details. Initial current sources are fetched live without requiring a redundant search. No OpenAI embedding calls or hosted search run in Groq mode.
+- Short 429 Retry-After waits up to 60 seconds get one cancellable retry with visible progress. Long quota waits and auth/billing failures do not retry or switch providers. One JSON-validation rejection can trigger a format repair. Free limits observed/listed: 8,000 TPM, 200,000 TPD, 30 RPM, 1,000 RPD. Complex questions can consume several requests and still reach limits or the HTTP deadline.
+- Validation: **64 local tests passed**, including 7 new Groq tests; the 7 passed again after selecting medium reasoning. A live spring-break answer correctly returned March 13 and March 29, 2027 with official citations (`artifacts/groq-live-spring.json`). Mobile Chrome rendered a real Groq calendar with **2 tables / 16 rows**, clickable sources and no page overflow (`artifacts/groq-live-calendar-browser.json`, `artifacts/groq-live-calendar-mobile.png`). This verifies transport/rendering, not every generated claim.
+- Quality findings: an initial calendar answer inferred break ranges/closures; added instructions to preserve separate break-start and class-resumption rows. Broad dining answers inferred negative payment acceptance and used Markdown tables; strengthened schema/prompt instructions. Targeted restaurant answers returned correct street addresses, phones and Dining Dollar acceptance, but added unsupported on-campus/cuisine wording (`artifacts/groq-live-places-final.json`). **Do not claim restaurant answers are fully fact-checked or hallucinations solved.** Provenance checks are not entailment checks; stronger grounding and broader factual evaluation remain follow-up work.
+- Intermittent HTTP 429 and JSON-validation failures occurred during live testing. App: http://127.0.0.1:3000; health must show Groq / openai/gpt-oss-120b / configured=true. No public deployment or rebuilt APK in this change. Existing uncommitted provider preparation was preserved and completed; keys/corpus stay ignored. This section supersedes historical provider notes below.
+
+## Historical free-tier preference (2026-10-06)
+
+- User explicitly requested free usage. Keep Gemini 3.8 Flash on the existing free-tier project; Google lists free input/output under its Standard free tier. No billing upgrade, paid Pro selection, or automatic provider/model fallback is authorized. Quota exhaustion should surface as a clear error. Removed the optional paid Pro suggestion from .env.example.
+
+## Historical Gemini model selection (2026-10-06)
+
+- User requested the best Gemini model for answering. Set AI_PROVIDER=gemini and GEMINI_MODEL=gemini-3.8-flash in ignored .env.local, backend defaults, and .env.example. Existing Gemini key was reused without exposing or changing it.
+- Checked Google's current model catalogue and authenticated discovery. Google describes 3.8 Flash as its most intelligent Flash model. Gemini 3.1 Pro Preview supports advanced reasoning but has no free API tier; its probe returned HTTP 429/free-tier quota violations with this key. Do not claim Pro access is enabled or activate billing without user authorization.
+- All 60 local tests passed. A minimal 3.8 Flash probe returned HTTP 503. The full Grinnell spring-break research reached a tool follow-up but also returned HTTP 503 after the existing retry; do not claim a successful live answer for this change. Server restarted and health confirmed Gemini / gemini-3.8-flash / configured=true.
+- Other provider integrations were already present as uncommitted work at turn start; preserved them. Do not silently discard or claim those changes as part of this model selection.
+- Current-model facts above supersede the historical provider notes below.
+
+## Groq alternative prepared (2026-09-28)
+
+- User requested another free provider for better answers. Added AI_PROVIDER=groq with GROQ_MODEL=openai/gpt-oss-120b, direct Groq chat completions, separate tool research and strict JSON synthesis, provider-specific quota errors, and lower output ceilings (1,200 tool / 3,500 answer tokens) to reduce free-tier token use. No automatic paid fallback.
+- Validation: all 60 local tests passed, including research/tool transport, error redaction, and cancellation for both Groq and OpenRouter.
+- GROQ_API_KEY was missing; blank setup entries added to ignored .env.local. Active provider remains OpenRouter until a Groq key is saved. Do not claim Groq answer quality or live availability is verified. Groq token/minute limits may constrain long research histories; quota tuning needs a live key.
+
+## OpenRouter switch (2026-09-28)
+
+- User requested OpenRouter instead of Gemini. Active configuration and default provider are now openrouter, model openrouter/free. Set OPENROUTER_API_KEY in ignored .env.local; never print credentials. Free models still have provider quotas.
+- Dedicated chat-completions adapter preserves tool calls and reasoning metadata, uses existing campus retrieval, and synthesizes schema-constrained JSON separately. No paid model fallback or OpenAI embeddings. All 57 local tests passed (including 3 OpenRouter adapter tests). Server health confirms OpenRouter configured. Live calendar research ran through multiple tool rounds on openrouter/free but final synthesis returned HTTP 503. Separate live checks of qwen/qwen3.8-27b:free and nvidia/nemotron-3-super-120b-a12b:free returned HTTP 429 and HTTP 503 respectively. No complete live answer passed; retained openrouter/free.
+- Prior Gemini status below is historical.
 
 ## Detailed answers update (2026-09-28)
 
@@ -8,11 +42,11 @@ Updated: 2026-09-28. Read this file first when resuming. Full runbook: GRINNELL_
 - Added structured facts and tables to the model schema, citation-filtered response, mobile web rendering, and follow-up history. Calendar questions should show date/event rows; place questions should include address/contact/hours when published. The research prompt asks for relevant detail-page reads and explicit gaps instead of invented missing fields.
 - Expanded evidence excerpts, retained full shorter pages and contact details, added descriptive related links and optional read focus, and preserved year labels/row spans in HTML table extraction. Existing indexed pages with old extraction metadata are reprocessed on their next read.
 - Validation: 54 local tests, 12 browser tests, mobile lint/typecheck passed; mobile HTML bundle regenerated. Browser coverage includes escaped facts/tables, mobile width, and follow-up retention.
-- Live Gemini 2.5 Flash validation is currently blocked by the confirmed free-tier daily quota: GenerateRequestsPerDayPerProjectPerModel-FreeTier, value 20. Do not keep retrying that model until quota resets. A live Gemini 3.8 Flash calendar answer passed: 4 inline tables / 52 date-event rows with official registrar sources. Artifact: artifacts/detailed-calendar.json. Its rendered mobile view (artifacts/detailed-calendar-mobile.png) fits the viewport. Broad cuisine verification then hit HTTP 503; targeted place and calendar follow-up runs hit quota. Do not report those as passed. No permanent model switch was made: the app remains configured to gemini-2.5-flash and generated answers need its quota to reset.
+- Live Gemini 2.5 Flash validation is currently blocked by the confirmed free-tier daily quota: GenerateRequestsPerDayPerProjectPerModel-FreeTier, value 20. Do not keep retrying that model until quota resets. A live Gemini 3.8 Flash calendar answer passed: 4 inline tables / 52 date-event rows with official registrar sources. Artifact: artifacts/detailed-calendar.json. Its rendered mobile view (artifacts/detailed-calendar-mobile.png) fits the viewport. Broad cuisine verification then hit HTTP 503; targeted place and calendar follow-up runs hit quota. Do not report those as passed. Superseded: user requested a model switch; the app now uses gemini-3.5-flash-lite, which is listed by authenticated model discovery. Live checks: 2.5 Flash Lite returned HTTP 404; 3.5 Flash Lite, 3.1 Flash Lite, and 3.8 Flash returned HTTP 503 after the existing single retry. Seven Gemini tests passed, but live generation remains unverified due to provider availability.
 
 ## Gemini provider migration
 
-- User requested an alternative after OpenAI declined their card. Gemini is now the default provider. User saved GEMINI_API_KEY in ignored .env.local; never print this file or any key. AI_PROVIDER=gemini, GEMINI_MODEL=gemini-2.5-flash. OpenAI credentials are ignored in this mode; there is no automatic paid fallback.
+- User requested an alternative after OpenAI declined their card. Gemini is now the default provider. User saved GEMINI_API_KEY in ignored .env.local; never print this file or any key. AI_PROVIDER=gemini, GEMINI_MODEL=gemini-3.5-flash-lite. OpenAI credentials are ignored in this mode; there is no automatic paid fallback.
 - Google model discovery and basic generation authenticated successfully. Gemini 3.8 Flash repeatedly returned HTTP 503 during longer research calls, so the default was changed to Gemini 2.5 Flash after it completed a real calendar question in 17 seconds with two official sources. Artifact: artifacts/live-answer.json. The cited 2026-27 dates were compared with the fetched five-year calendar text.
 - Gemini uses the existing full-text index, URL catalogue, and live HTML/PDF page tools. It preserves function call IDs and opaque thought signatures across rounds, separates tool research from schema-constrained final synthesis, and retries one transient 5xx failure. Quota failures are not automatically retried. Provider error bodies and credentials are not exposed.
 - No Gemini hosted Google Search integration or semantic embeddings yet. Gemini does not make OpenAI embedding calls. Legacy OpenAI mode remains explicitly selectable with AI_PROVIDER=openai; its previous account had credit_balance_exhausted.
@@ -32,9 +66,9 @@ Updated: 2026-09-28. Read this file first when resuming. Full runbook: GRINNELL_
 ## Resume in this order
 
 1. Check git status, this file, and GRINNELL_SYSTEM.md. Preserve the existing credentials and corpus. Never print .env.local; never ask the user to paste keys into chat.
-2. Verify /api/health shows provider=gemini, model=gemini-2.5-flash, configured=true. Gemini free-tier availability and quotas are controlled by Google AI Studio; do not assume unlimited usage or zero provider retention.
+2. Verify /api/health shows provider=groq, model=openai/gpt-oss-120b, configured=true. The Groq key already exists locally. Keep the Free plan and no automatic paid fallback. Do not assume unlimited quota or zero provider retention.
 3. Inspect the live artifacts, then evaluate evals/grinnell.json with the real provider, including unknown events, private records, follow-ups, archived dates, and adversarial pages. A smoke pass is not a comprehensive quality guarantee.
-4. Grow source coverage with npm run crawl -- --limit=500. Crawling has no AI cost. Do not run index:embed in Gemini mode; it explicitly explains that embeddings require the optional OpenAI provider.
+4. Grow source coverage with npm run crawl -- --limit=500. Crawling has no AI cost. Do not run index:embed in Groq/Gemini mode; embeddings require the optional OpenAI provider.
 5. Embedded calendars (including /25-live-calendar which opts out), authenticated records, scanned PDFs, and third-party sources need dedicated adapters. Never invent missing facts. HTML tables now preserve column labels and spans; complex multi-level or nested tables still warrant manual checks.
 6. For hosted mobile access, deploy the backend with HTTPS and persistent storage, configure the assistant access code, rebuild the Expo APK, and physically test speech. Public multi-user launch also needs per-user authentication, shared rate limits, and operational monitoring.
 

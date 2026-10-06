@@ -12,7 +12,7 @@ export async function retrieve(query, store, client, { signal } = {}) {
   return [...scores.values()].sort((a,b)=>b.score-a.score).slice(0,8);
 }
 export async function embedPages(store, client, { limit = 200 } = {}) {
-  if (!client?.embeddings) throw new Error('Page embeddings are only available with AI_PROVIDER=openai. Gemini uses full-text retrieval and live page reads; no OpenAI requests are made.');
+  if (!client?.embeddings) throw new Error('Page embeddings are only available with AI_PROVIDER=openai. Gemini, OpenRouter, and Groq use full-text retrieval and live page reads; no OpenAI requests are made.');
   let completed=0;
   while (completed<limit) {
     const pages=store.pendingEmbeddings(Math.min(32,limit-completed)); if (!pages.length) break;
