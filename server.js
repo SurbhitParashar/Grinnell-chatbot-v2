@@ -8,7 +8,8 @@ import { SourceStore } from './backend/store.js';
 import { Crawler } from './backend/crawler.js';
 import { answerQuestion, makeClient } from './backend/agent.js';
 
-const files=new Set(['index.html','styles.css','map.css','app.js','api-client.js','grinnell-questions.js','data.js','knowledge.js','campus-map.js','map-data.js','icon.svg']);
+
+const files=new Set(['index.html','styles.css','map.css','app.js','api-client.js','grinnell-questions.js','data.js','knowledge.js','campus-map.js','map-data.js','icon.svg','mvp-app.js','mvp.css','mvp-data.js','calendar-model.js','mvp-voice.js','mvp-people.js','mvp-map.js','node_modules/leaflet/dist/leaflet.js','node_modules/leaflet/dist/leaflet.css']);
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml'};
 export function validConversation(body) {
   if(!body || typeof body.question!=='string' || !body.question.trim() || body.question.length>1000) return false;
@@ -23,10 +24,12 @@ async function bodyFor(req) {
 }
 export function createApp({store=new SourceStore(),crawler=new Crawler(store),client=makeClient(),answer=answerQuestion,apiToken=config.apiToken}={}) {
   const rates=new Map();let active=0;
+
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
     let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}catch{res.writeHead(400);res.end();return;}
     const json=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
+    if(pathname.startsWith('/api/calendar/')){json(410,{error:'External calendar integration is paused. Use the in-app calendar.'});return;}
     if(pathname.startsWith('/api/')) {
       const origin=req.headers.origin;
       const sameOrigin=origin && [`http://${req.headers.host}`,`https://${req.headers.host}`].includes(origin);

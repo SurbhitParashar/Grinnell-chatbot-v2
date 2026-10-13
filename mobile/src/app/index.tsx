@@ -39,7 +39,7 @@ export default function CampusScreen() {
               const message = JSON.parse(event.nativeEvent.data);
               if (message.channel === 'persona-link') {
                 const url = new URL(message.url);
-                if (url.protocol === 'https:' && (url.hostname === 'grinnell.edu' || url.hostname.endsWith('.grinnell.edu'))) void Linking.openURL(url.href).catch(() => {});
+                if (url.protocol === 'https:' && (url.hostname === 'grinnell.edu' || url.hostname.endsWith('.grinnell.edu') || ['map.concept3d.com', 'calendar.google.com'].includes(url.hostname))) void Linking.openURL(url.href).catch(() => {});
                 return;
               }
             } catch { /* Voice bridge validates its own messages. */ }
@@ -48,7 +48,13 @@ export default function CampusScreen() {
           onLoadStart={cancelVoice}
           onError={() => { cancelVoice(); setFailed(true); }}
           onContentProcessDidTerminate={() => webview.current?.reload()}
-          onShouldStartLoadWithRequest={({ url }) => url === 'about:blank' || url.startsWith('about:blank#') || url.startsWith('data:text/html')}
+          onShouldStartLoadWithRequest={({ url, isTopFrame }) => {
+            if (url === 'about:blank' || url.startsWith('about:blank#') || url.startsWith('data:text/html')) return true;
+            // The official interactive map loads inside an iframe; keep the
+            // top-level application in the bundled page.
+            if (isTopFrame === false && url.startsWith('https://')) return true;
+            return false;
+          }}
           renderLoading={() => <View style={styles.loading}><ActivityIndicator color="#edb299" /><Text style={styles.description}>Finding your campus space…</Text></View>}
         />
       )}

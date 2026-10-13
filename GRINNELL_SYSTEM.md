@@ -1,5 +1,19 @@
 > Active provider (2026-10-07): **Groq**, model **openai/gpt-oss-120b**, using the existing locally saved Groq key. Requests go directly to Groq; no OpenAI or Gemini billing is needed. Keep the account on its Free plan. There is no automatic paid fallback or billing upgrade.
 
+## Current MVP checkpoint - 2026-10-13
+
+This section supersedes the historical provider/UI notes below.
+
+- Active UI: Grinnell only, blank chat with voice/composer, underlined Chat / Map / Calendar navigation. Entry points: index.html, mvp-app.js, mvp.css. Old app.js/RAG APIs are retained but not called by this MVP chat.
+- Answers: prepared sample data in mvp-data.js (17 topics, fictional events/classes), plus 761 public faculty/staff directory name/role/profile snapshots in mvp-people.js and four richer public profiles. No paid LLM calls. Unknown/private questions do not fabricate details. Directory refresh script: scripts/prepare-mvp-people.mjs.
+- Calendar: localStorage grinnell-calendar-v1; Chicago time; sample classes; Week/Day time grid; Today/period navigation; click half-hour slots; create/edit/delete personal blocks; chat booking; overlapping blocks display side by side. Device/origin-local storage, not cloud backup. Open http://127.0.0.1:3000 consistently to retain the same saved blocks.
+- Google Calendar PAUSED by explicit user request. UI makes no OAuth/calendar API calls; server returns 410 for /api/calendar/*. backend/google-calendar.js and its unit tests retained for later. Credentials stay ignored in .env.local. No successful real OAuth/Google booking was verified; Google tester access had blocked consent. Do not resume integration without a new user request.
+- Map: native-to-page Leaflet 1.9.4, locally served JS/CSS, live OpenStreetMap tiles/attribution. No iframe. Pan/zoom and Campus reset. Official Grinnell map remains an external reference link. No custom routing or building search; tile labels depend on zoom. Internet needed for tiles, error notice on tile failures. Follow OSM tile policy before scaling deployment.
+- Voice: existing browser/native recognition bridge preserved; browser mocked draft-only voice test passes. Physical microphone/Android build not reverified here. Expo HTML bundle updated; no new APK built.
+- Validation: 73 unit tests passed; 8 mobile Chromium browser tests passed (booking persistence, edit/delete, sample registration, map rendering, voice draft and XSS handling); native expo lint and tsc --noEmit passed. Real map loaded 15 tiles in Chromium. Desktop/mobile visual inspection completed. Screenshots in ignored artifacts/.
+- Local server running on port 3000. Start: npm start. Browser tests: npm run test:browser. Bundle: npm run mobile:bundle.
+
+
 # Grinnell Persona
 
 ## Run locally
