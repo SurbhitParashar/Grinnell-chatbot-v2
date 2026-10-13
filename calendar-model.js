@@ -20,7 +20,7 @@ export function sampleClasses(day = campusDay()) {
     if (i > 4) return [];
     const date = shiftDay(monday, i);
     const courses = i % 2 === 0 ? [['09:00','09:50','CSC 151 · Intro to Computer Science','Noyce Science Center'],['11:00','11:50','MAT 123 · Calculus','Noyce Science Center']] : [['10:00','11:20','First-Year Tutorial','Humanities and Social Studies Center'],['14:00','15:20','SOC 111 · Introduction to Sociology','Humanities and Social Studies Center']];
-    return courses.map(([startTime,endTime,title,location], n) => ({ id:`class-${date}-${n}`,title,date,startTime,endTime,location,kind:'class',sample:true,description:'Sample class timetable for the MVP; not an enrolled course or actual class meeting.' }));
+    return courses.map(([startTime,endTime,title,location], n) => ({ id:`class-${date}-${n}`,title,date,startTime,endTime,location,kind:'class',sample:true,description:'Initial class plan. Check your student portal for enrolled courses and confirmed meeting times.' }));
   });
 }
 export function parseCalendarRequest(question, candidates = [], day = campusDay()) {

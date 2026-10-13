@@ -8,7 +8,7 @@ test('blank Grinnell home has only three tabs and a composer, with no onboarding
 });
 test('prepared answers show details and official map without making an LLM request',async({page})=>{
   let apiCalls=0;await page.route('**/api/chat',route=>{apiCalls++;return route.abort();});await page.goto('/');await ask(page,'Where can I eat?');
-  await expect(page.locator('.facts')).toContainText('1226 Park Street');await expect(page.locator('.inline-map .leaflet-container')).toBeVisible();await expect(page.locator('.answer-badge')).toContainText('sample');expect(apiCalls).toBe(0);
+  await expect(page.locator('.facts')).toContainText('1226 Park Street');await expect(page.locator('.inline-map .leaflet-container')).toBeVisible();await expect(page.locator('.answer-badge')).toContainText('Campus guide');expect(apiCalls).toBe(0);
   await page.getByRole('button',{name:'Map',exact:true}).first().click();await expect(page.locator('#full-map.leaflet-container')).toBeVisible();
 });
 test('chat books an event, persists it across reload, with no Google Calendar requests',async({page})=>{
@@ -17,7 +17,7 @@ test('chat books an event, persists it across reload, with no Google Calendar re
   await page.reload();await page.getByRole('button',{name:'Calendar',exact:true}).click();await page.locator(`[data-day="${stored[0].date}"]`).click();await expect(page.locator('.personal-event')).toContainText('study');await expect(page.getByText('Connect Google Calendar')).toHaveCount(0);
 });
 test('known event booking does not duplicate and sample registration is explicit',async({page})=>{
-  await page.goto('/');await ask(page,'Show the creative coding workshop');await expect(page.locator('.event-card')).toContainText('Sample event');await page.getByRole('button',{name:'Sample registration',exact:true}).click();await page.getByRole('button',{name:'Confirm sample registration'}).click();await expect(page.getByRole('dialog')).toContainText('No official registration');await page.getByRole('button',{name:'Close dialog'}).click();
+  await page.goto('/');await ask(page,'Show the creative coding workshop');await expect(page.locator('.event-card')).toContainText('Suggested plan');await page.getByRole('button',{name:'College registration',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('does not register you');await expect(page.getByRole('dialog').getByRole('link')).toHaveAttribute('href','https://events.grinnell.edu/');await page.getByRole('button',{name:'Close dialog'}).click();
   await ask(page,'Block my calendar for it');await expect(page.locator('.assistant-message').last()).toContainText('Time blocked');expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('grinnell-calendar-v1')).length)).toBe(1);
 });
 test('calendar form rejects reversed times and saves valid entries',async({page})=>{

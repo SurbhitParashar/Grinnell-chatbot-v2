@@ -1,5 +1,9 @@
 # Persona Campus - working status
 
+## Copy cleanup - 2026-10-13
+
+Removed sample/demo/MVP wording from active screens and responses. About explains prepared information and unconfirmed initial class/event plans. Event suggestions remain labeled suggested plans; registration opens official college listings instead of simulating a reservation. Replaced unverified operating hours with source guidance. Internal sample flags/functions remain for provenance. Calendar and voice behavior unchanged. Seven focused tests passed; Expo bundle regenerated.
+
 ## Follow-up: automatic booking and voice submission - 2026-10-13
 
 - Parser now handles ordinal dates (17th / seventeenth / on 17), named months, explicit time ranges (4pm to 5pm, 4 to 5 pm, 16:00 to 17:30), and spoken number hours. Preserves titles placed after the date/range and corrects `clas` to `class`. A day without month means its next occurrence; confirmation shows the resolved date and Chicago time. Invalid/ambiguous dates or ranges still ask for details.
