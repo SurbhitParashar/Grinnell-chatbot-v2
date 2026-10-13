@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import { campusDay, shiftDay, weekStart, sampleClasses, validEvent, parseCalendarRequest, overlap, googleTemplate } from '../calendar-model.js';
 import { demoAnswer, demoEvents, mvpTopics } from '../mvp-data.js';
 const day='2026-10-12';
+test('connection requests preserve cohort and department and provide honest contact routes',()=>{
+ const answer=demoAnswer('Can you connect me with someone from 2021 batch from CSE?');
+ assert.equal(answer.connectionQuery.year,'2021');assert.equal(answer.connectionQuery.department,'Computer Science');
+ assert.match(answer.title,/2021/);assert.ok(answer.links.some(l=>l.url==='https://alumni.grinnell.edu/alumni-community'));
+ assert.match(JSON.stringify(answer.sections),/No introduction has been sent/);
+ const followup=demoAnswer('2020 instead',answer);assert.equal(followup.connectionQuery.year,'2020');assert.equal(followup.connectionQuery.department,'Computer Science');
+ assert.equal(demoAnswer('Find an economics mentor from class of 2019').connectionQuery.department,'Economics');
+ assert.match(demoAnswer('Can you connect me with the dean of college?').title,/Dean of the College/);
+ assert.match(JSON.stringify(demoAnswer('Email the dean of college').sections),/acaddean@grinnell.edu/);
+ assert.match(demoAnswer('How do I reach the Dean of Students?').title,/Student Affairs/);
+ assert.equal(demoAnswer('Where can I eat?',answer).topic,'dining');
+});
 test('natural date and time ranges save the requested title without a form',()=>{
   for(const text of ['block my calendar on 17th between 4pm to 5pm for music clas','block my calendar on seventeenth between four pm to five pm for music class','book music class on 17th from 4 to 5 pm','block my calendar on 17 between 4 p.m. to 5 p.m. for music class']){
     const {event}=parseCalendarRequest(text,[],day);

@@ -1,5 +1,9 @@
 # Persona Campus - working status
 
+## Alumni and dean requests - 2026-10-13
+
+Added structured networking answers in mvp-data.js: year/department criteria (CSE/CS maps to Computer Science), context-preserving follow-ups, official alumni/community and careers links, and unsent message drafts. No private alumni search or introductions occur. Dean of College office/name/contact grounded in official dean and leadership pages checked this turn; Dean of Students routes separately to Student Affairs. Added question ideas, regression test; eight focused tests passed, mobile bundle updated.
+
 ## Copy cleanup - 2026-10-13
 
 Removed sample/demo/MVP wording from active screens and responses. About explains prepared information and unconfirmed initial class/event plans. Event suggestions remain labeled suggested plans; registration opens official college listings instead of simulating a reservation. Replaced unverified operating hours with source guidance. Internal sample flags/functions remain for provenance. Calendar and voice behavior unchanged. Seven focused tests passed; Expo bundle regenerated.
