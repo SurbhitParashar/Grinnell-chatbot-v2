@@ -10,3 +10,6 @@ test-results/
 credentials.json
 artifacts/
 .data/
+
+# Separately versioned Sites checkout
+/sites/

@@ -1,5 +1,12 @@
 # Persona Campus - working status
 
+## Public site - 2026-10-13
+
+URL: https://grinnell-persona.surbhitparashar7.chatgpt.site
+Site ID: appgprj_6acdbca6c0208191bd7ca054ee4ef765
+Deployment succeeded: appgdep_6acdbd4109a4819198b99db28a398990
+Audience: public, requested shareable link. Dedicated Sites checkout: sites/grinnell-persona, manifest .openai/hosting.json. Static dist contains only active app assets plus Leaflet vendor files; no backend or secrets. Keep this identity for updates. Source commit 80720c7e1bd379b3ffced5a3a0a5e7bc2d3d6a57. Windows helper requires D:/Git/bin and D:/Git/usr/bin first on PATH and TAR_OPTIONS=--force-local. Recopy changed public files (index vendor paths differ), synchronize through Sites source helper and redeploy for updates. Hosted calendar storage is separate from localhost. Native deployment result verifies publication; hosted browser/microphone QA not performed.
+
 ## Alumni and dean requests - 2026-10-13
 
 Added structured networking answers in mvp-data.js: year/department criteria (CSE/CS maps to Computer Science), context-preserving follow-ups, official alumni/community and careers links, and unsent message drafts. No private alumni search or introductions occur. Dean of College office/name/contact grounded in official dean and leadership pages checked this turn; Dean of Students routes separately to Student Affairs. Added question ideas, regression test; eight focused tests passed, mobile bundle updated.
