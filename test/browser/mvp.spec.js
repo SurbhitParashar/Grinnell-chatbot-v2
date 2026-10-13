@@ -32,6 +32,25 @@ test('time grid creates, edits and deletes blocks without external calendar call
 test('public directory distinguishes faculty names and treats input as plain text',async({page})=>{
   await page.goto('/');await ask(page,'Who is William Rebelsky?');await expect(page.locator('.answer-title')).toContainText('William Rebelsky');await ask(page,'<img src=x onerror="window.hacked=true">');expect(await page.evaluate(()=>window.hacked)).toBeUndefined();await expect(page.locator('.user-message').last()).toContainText('<img');
 });
-test('voice fills a reviewable draft without sending it',async({page})=>{
-  await page.addInitScript(()=>{window.SpeechRecognition=class{start(){this.onstart?.();this.onresult?.({results:[[{transcript:'Where is Burling Library?'}]]});this.onend?.();}stop(){}abort(){}};});await page.goto('/');await page.getByRole('button',{name:'Start voice input'}).click();await expect(page.getByRole('textbox',{name:'Your question'})).toHaveValue('Where is Burling Library?');await expect(page.locator('#conversation')).toBeEmpty();
+async function mockVoice(page){
+ await page.clock.install();
+ await page.addInitScript(()=>{window.SpeechRecognition=class{constructor(){window.voice=this;}start(){this.onstart?.();}stop(){this.onend?.();}abort(){this.onend?.();}};});
+ await page.goto('/');await page.getByRole('button',{name:'Start voice input'}).click();
+}
+async function say(page,text){await page.evaluate(text=>window.voice.onresult({results:[[{transcript:text}]]}),text);}
+test('typed ordinal date and explicit range book automatically without opening a form',async({page})=>{
+ await page.goto('/');await ask(page,'block my calendar on 17th between 4pm to 5pm for music clas');await expect(page.getByRole('dialog')).not.toBeVisible();await expect(page.locator('.assistant-message')).toContainText('Time blocked');const events=await page.evaluate(()=>JSON.parse(localStorage.getItem('grinnell-calendar-v1')));expect(events[0]).toMatchObject({title:'music class',startTime:'16:00',endTime:'17:00'});expect(events[0].date.endsWith('-17')).toBe(true);
+});
+test('voice waits through pauses, then automatically books the full request once',async({page})=>{
+ await mockVoice(page);expect(await page.evaluate(()=>window.voice.continuous)).toBe(true);
+ await say(page,'block my calendar on seventeenth');await page.clock.runFor(3000);await expect(page.locator('#conversation')).toBeEmpty();
+ await say(page,'block my calendar on seventeenth between four pm to five pm for music class');await page.clock.runFor(3000);await expect(page.locator('#conversation')).toBeEmpty();await page.clock.runFor(1600);
+ await expect(page.locator('.assistant-message')).toContainText('Time blocked');await expect(page.locator('.user-message')).toHaveCount(1);const events=await page.evaluate(()=>JSON.parse(localStorage.getItem('grinnell-calendar-v1')));expect(events).toHaveLength(1);expect(events[0]).toMatchObject({title:'music class',startTime:'16:00',endTime:'17:00'});
+});
+test('voice retains words across an early speech-service end and supports tap to finish',async({page})=>{
+ await mockVoice(page);await say(page,'block my calendar on 17th');await page.evaluate(()=>window.voice.onend());await page.clock.runFor(200);await say(page,'between 4pm and 5pm for music class');await page.getByRole('button',{name:'Finish voice input'}).click();await page.clock.runFor(600);await expect(page.locator('.assistant-message')).toContainText('Time blocked');await expect(page.locator('.user-message')).toContainText('on 17th between 4pm');
+});
+test('cancelled or failed voice never auto-submits partial bookings',async({page})=>{
+ await mockVoice(page);await say(page,'block my calendar on 17th from 4pm to 5pm for music');await page.getByRole('button',{name:'Map',exact:true}).click();await page.clock.runFor(6000);await expect(page.locator('#conversation')).toBeEmpty();
+ await page.getByRole('button',{name:'Chat',exact:true}).click();await page.getByRole('textbox',{name:'Your question'}).fill('');await page.getByRole('button',{name:'Start voice input'}).click();await say(page,'block my calendar on 17th from 4pm to 5pm');await page.evaluate(()=>window.voice.onerror({error:'network'}));await page.clock.runFor(6000);await expect(page.locator('#conversation')).toBeEmpty();await expect(page.getByRole('textbox',{name:'Your question'})).not.toBeEmpty();
 });

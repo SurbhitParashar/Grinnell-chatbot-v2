@@ -5,7 +5,7 @@ import { setupVoice } from './mvp-voice.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimer;function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,6500);}
-const stopVoice=setupVoice($,toast);
+const stopVoice=setupVoice($,toast,text=>send(text));
 let blocks=[];try{blocks=JSON.parse(localStorage.getItem('grinnell-calendar-v1')||'[]').filter(validEvent);}catch{/* Empty local calendar. */}
 let lastAnswer=null,busy=false,selectedDay=campusDay(),week=weekStart(selectedDay),calendarMode='week',eventCatalog=new Map();
 const persist=()=>localStorage.setItem('grinnell-calendar-v1',JSON.stringify(blocks));

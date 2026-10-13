@@ -21,11 +21,26 @@ test('native voice requests permission, starts English India, and relays results
   try {
     await h.controller.start(1);
     assert.equal(h.calls[0][1].lang, 'en-IN');
+    assert.equal(h.calls[0][1].continuous, true);
     assert.equal(h.calls[0][1].recordingOptions.persist, false);
     h.fire('start'); h.fire('result', { results: [{ transcript: 'Where is orientation?' }] });
     assert.equal(h.events.at(-1).transcript, 'Where is orientation?');
     h.controller.stop(); assert.deepEqual(h.calls.at(-1), ['stop']);
     h.fire('end'); assert.equal(h.events.at(-1).state, 'idle');
+  } finally { h.controller.dispose(); }
+});
+
+test('native continuous recognition retains finalized phrases and waits through short pauses', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const h=harness();
+  try {
+    await h.controller.start(8);h.fire('start');
+    h.fire('result',{isFinal:true,results:[{transcript:'block my calendar on seventeenth'}]});
+    t.mock.timers.tick(3000);assert.ok(!h.calls.some(([name])=>name==='stop'));
+    h.fire('result',{isFinal:false,results:[{transcript:'between four pm and five pm for music class'}]});
+    assert.equal(h.events.at(-1).transcript,'block my calendar on seventeenth between four pm and five pm for music class');
+    t.mock.timers.tick(3000);assert.ok(!h.calls.some(([name])=>name==='stop'));
+    t.mock.timers.tick(1000);assert.deepEqual(h.calls.at(-1),['stop']);
   } finally { h.controller.dispose(); }
 });
 test('permission denial does not start recording and offers settings when blocked', async () => {

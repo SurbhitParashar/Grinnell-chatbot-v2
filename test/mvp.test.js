@@ -3,6 +3,17 @@ import assert from 'node:assert/strict';
 import { campusDay, shiftDay, weekStart, sampleClasses, validEvent, parseCalendarRequest, overlap, googleTemplate } from '../calendar-model.js';
 import { demoAnswer, demoEvents, mvpTopics } from '../mvp-data.js';
 const day='2026-10-12';
+test('natural date and time ranges save the requested title without a form',()=>{
+  for(const text of ['block my calendar on 17th between 4pm to 5pm for music clas','block my calendar on seventeenth between four pm to five pm for music class','book music class on 17th from 4 to 5 pm','block my calendar on 17 between 4 p.m. to 5 p.m. for music class']){
+    const {event}=parseCalendarRequest(text,[],day);
+    assert.equal(event.date,'2026-10-17');assert.equal(event.startTime,'16:00');assert.equal(event.endTime,'17:00');assert.equal(event.title,'music class');
+  }
+  assert.equal(parseCalendarRequest('book study on 17th from 16:00 to 17:30',[],day).event.endTime,'17:30');
+  assert.equal(parseCalendarRequest('book study on 17th from 11 to 1 pm',[],day).event.startTime,'11:00');
+  assert.equal(parseCalendarRequest('book study on 17th from 4pm to 5pm',[],'2026-12-20').event.date,'2027-01-17');
+  assert.equal(parseCalendarRequest('book study on 17th November from 4pm to 5pm',[],day).event.date,'2026-11-17');
+  for(const q of ['book study on 31st February from 4pm to 5pm','book study on 17th from 5pm to 4pm','book study on 17th from 4 to 5','book study on 17th from 4:90pm to 5pm'])assert.equal(parseCalendarRequest(q,[],day).needsDetails,true,q);
+});
 test('campus dates use Chicago rather than the device timezone and weeks cross months',()=>{
   assert.equal(campusDay(new Date('2026-10-12T02:00:00Z')),'2026-10-11');
   assert.equal(weekStart('2026-11-01'),'2026-10-26');assert.equal(shiftDay('2026-12-31',1),'2027-01-01');

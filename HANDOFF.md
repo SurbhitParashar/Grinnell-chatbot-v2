@@ -1,5 +1,13 @@
 # Persona Campus - working status
 
+## Follow-up: automatic booking and voice submission - 2026-10-13
+
+- Parser now handles ordinal dates (17th / seventeenth / on 17), named months, explicit time ranges (4pm to 5pm, 4 to 5 pm, 16:00 to 17:30), and spoken number hours. Preserves titles placed after the date/range and corrects `clas` to `class`. A day without month means its next occurrence; confirmation shows the resolved date and Chicago time. Invalid/ambiguous dates or ranges still ask for details.
+- Browser voice uses continuous recognition, retains phrases across early recognition endings, and submits automatically after four seconds without speech/results. Tap mic again to finish immediately. Maximum session two minutes. Errors, tab changes, and background cancellation do not submit partial drafts.
+- Native voice also uses continuous recognition, accumulates finalized phrases, and stops after four seconds without transcript updates before automatic submission. OS speech-service behavior can vary; physical microphone testing remains pending. Expo bundle updated; existing installed APK not rebuilt.
+- Validation: all 78 unit tests passed in one process (`node --test --test-isolation=none test/*.test.js`); 18 targeted parser/native/browser-voice tests passed again after final fixes. Native lint and typecheck passed. Browser integration tests updated but this run was blocked before execution by Windows memory failures / worker exit 3221226505; do not claim the updated browser suite passed. Previous checkpoint's eight browser tests were for the prior voice behavior.
+
+
 ## Current MVP checkpoint - 2026-10-13
 
 This section supersedes the historical provider/UI notes below.

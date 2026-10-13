@@ -1,73 +1,41 @@
-export function setupVoice($, toast) {
-let recognition;
-let listening = false;
-let nativeVoiceSession = 0;
-let nativeVoiceActive = false;
-let voiceDraft = '';
-let voiceHasResult = false;
-let voiceHadError = false;
-function postVoice(action) { window.ReactNativeWebView?.postMessage(JSON.stringify({ channel: 'persona-voice', action, sessionId: nativeVoiceSession })); }
-function cancelVoiceInput() {
-  recognition?.abort();
-  if (window.PERSONA_NATIVE) postVoice('cancel');
-  nativeVoiceSession++; nativeVoiceActive = false; listening = false;
-  $('#message-input').readOnly = false;
-  $('#voice-button').classList.remove('listening');
-  $('#voice-button').setAttribute('aria-label', 'Start voice input');
-  $('#voice-button').setAttribute('aria-pressed', 'false');
-  $('#voice-button span:last-child').textContent = 'Voice';
-  $('#voice-status').hidden = true;
-}
-window.addEventListener('persona-voice', event => {
-  const detail = event.detail;
-  if (!detail || detail.sessionId !== nativeVoiceSession) return;
-  if (detail.type === 'result' && typeof detail.transcript === 'string') {
-    voiceHasResult = true;
-    $('#message-input').value = [voiceDraft, detail.transcript].filter(Boolean).join(' ').slice(0, 1000);
-    $('#message-input').dispatchEvent(new Event('input'));
-  }
-  if (detail.type === 'error') {
-    voiceHadError = true; $('#voice-status').hidden = false;
-    $('#voice-status-text').textContent = detail.message || 'Voice stopped. Please try again.';
-    $('#voice-settings').hidden = !detail.settings;
-  }
-  if (detail.type === 'state') {
-    const active = detail.state !== 'idle';
-    nativeVoiceActive = active; listening = active;
-    $('#message-input').readOnly = active;
-    $('#voice-button').classList.toggle('listening', active);
-    $('#voice-button').setAttribute('aria-label', active ? 'Stop voice input' : 'Start voice input');
-    $('#voice-button').setAttribute('aria-pressed', String(active));
-    $('#voice-button span:last-child').textContent = active ? 'Stop' : 'Voice';
-    $('#voice-status').hidden = false;
-    if (active) {
-      $('#voice-status-text').textContent = detail.state === 'requesting' ? 'Getting the microphone ready…' : detail.state === 'stopping' ? 'Finishing your question…' : 'Listening… Tap the mic to stop. Your phone’s speech service may use the internet.';
-    } else if (!voiceHadError) {
-      $('#voice-status-text').textContent = voiceHasResult ? 'Review your words, then tap Send.' : 'No words caught. Tap the mic to try again.';
+export function setupVoice($, toast, submit) {
+  let recognition, active=false, finishing=false, failed=false, sent=false;
+  let silenceTimer, limitTimer, finishTimer, restartTimer;
+  let session=0, draft='', committed='', segment='', heard=false;
+  const post=action=>window.ReactNativeWebView?.postMessage(JSON.stringify({channel:'persona-voice',action,sessionId:session}));
+  function clearTimers(){[silenceTimer,limitTimer,finishTimer,restartTimer].forEach(clearTimeout);}
+  function paint(on){$('#message-input').readOnly=on;$('#voice-button').classList.toggle('listening',on);$('#voice-button').setAttribute('aria-label',on?'Finish voice input':'Start voice input');$('#voice-button').setAttribute('aria-pressed',String(on));$('#voice-button span:last-child').textContent=on?'Finish':'Voice';}
+  function update(text){heard=!!text.trim();$('#message-input').value=[draft,text].filter(Boolean).join(' ').slice(0,1000);$('#message-input').dispatchEvent(new Event('input'));}
+  function complete(){if(!active)return;const text=$('#message-input').value.trim();active=false;clearTimers();paint(false);$('#voice-status').hidden=!failed;if(heard&&!failed&&!sent){sent=true;submit(text);}else if(!failed)toast('No words caught. Tap the mic to try again.');}
+  function cancel(){active=false;session++;clearTimers();recognition?.abort();if(window.PERSONA_NATIVE)post('cancel');paint(false);$('#voice-status').hidden=true;}
+  function finish(){if(!active||finishing)return;finishing=true;clearTimeout(silenceTimer);$('#voice-status-text').textContent='Finishing your question...';if(window.PERSONA_NATIVE){post('stop');return;}try{recognition?.stop();}catch{complete();}finishTimer=setTimeout(()=>{if(active){recognition?.abort();complete();}},1800);}
+  function pause(){clearTimeout(silenceTimer);silenceTimer=setTimeout(finish,4000);}
+  function error(message){failed=true;toast(message);$('#voice-status-text').textContent=message;}
+  window.addEventListener('persona-voice',event=>{const d=event.detail;if(!active||d?.sessionId!==session)return;
+    if(d.type==='result'&&typeof d.transcript==='string')update(d.transcript);
+    if(d.type==='error'){error(d.message||'Voice stopped. Your words remain as a draft.');$('#voice-settings').hidden=!d.settings;}
+    if(d.type==='state'&&d.state==='idle')complete();
+  });
+  $('#voice-button').addEventListener('click',()=>{
+    if(active){finish();return;}
+    if($('#send-button').disabled){toast('Wait for this answer, then speak your next question.');return;}
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(window.PERSONA_NATIVE&&!window.ReactNativeWebView){toast('Open the installed Persona app to use voice.');return;}
+    if(!window.PERSONA_NATIVE&&!SpeechRecognition){toast('Voice is not supported in this browser. Try Chrome.');return;}
+    session++;const id=session;active=true;finishing=false;failed=false;sent=false;heard=false;committed='';segment='';draft=$('#message-input').value.trim();paint(true);
+    $('#voice-status').hidden=false;$('#voice-settings').hidden=true;$('#voice-status-text').textContent='Listening. Speak naturally; sends after a 4-second pause. Tap the mic to finish now.';
+    if(window.PERSONA_NATIVE){post('start');return;}
+    function startSegment(){if(!active||finishing||id!==session)return;recognition=new SpeechRecognition();const current=recognition;current.lang='en-IN';current.continuous=true;current.interimResults=true;
+      current.onresult=e=>{if(!active||id!==session||current!==recognition)return;segment=Array.from(e.results).map(r=>r[0].transcript).join(' ');update([committed,segment].filter(Boolean).join(' '));if(!finishing)pause();};
+      current.onspeechstart=()=>{if(active&&!finishing)clearTimeout(silenceTimer);};
+      current.onspeechend=()=>{if(active&&!finishing&&heard)pause();};
+      current.onerror=e=>{if(!active||id!==session||current!==recognition)return;if(e.error==='no-speech'){if(heard)finish();else{error('No speech detected. Tap the mic to try again.');complete();}return;}if(e.error==='aborted'&&finishing)return;error(e.error==='not-allowed'?'Allow microphone access in your browser settings.':'Voice could not finish. Your words remain in the box; retry or send them manually.');complete();};
+      current.onend=()=>{if(!active||id!==session||current!==recognition)return;if(finishing){complete();return;}committed=[committed,segment].filter(Boolean).join(' ');segment='';restartTimer=setTimeout(startSegment,150);};
+      try{current.start();}catch{error('Voice could not start. Check microphone access and try again.');complete();}
     }
-  }
-});
-
-$('#voice-button').addEventListener('click', () => {
-  if (window.PERSONA_NATIVE) {
-    if (!window.ReactNativeWebView) { toast('Open the installed Persona app to use native voice input.'); return; }
-    if (nativeVoiceActive) { postVoice('stop'); return; }
-    nativeVoiceSession++; nativeVoiceActive = true; voiceHasResult = false; voiceHadError = false;
-    voiceDraft = $('#message-input').value.trim(); $('#voice-settings').hidden = true;
-    $('#message-input').blur(); postVoice('start'); return;
-  }
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) { toast('Voice input isn’t supported in this browser. Try Chrome, or type your question below.'); return; }
-  if (listening) { recognition.stop(); return; }
-  recognition = new SpeechRecognition(); recognition.lang = 'en-IN'; recognition.interimResults = true;
-  recognition.onstart = () => { listening = true; $('#voice-button').classList.add('listening'); $('#voice-button').setAttribute('aria-label', 'Stop voice input'); $('#voice-button span:last-child').textContent = 'Listening'; };
-  recognition.onresult = event => { $('#message-input').value = Array.from(event.results).map(r => r[0].transcript).join(' ').slice(0, 1000); };
-  recognition.onerror = event => toast(event.error === 'not-allowed' ? 'Microphone access wasn’t allowed. Enable it in your browser settings, or type your question.' : 'Couldn’t catch that. Try voice again, or type your question.');
-  recognition.onend = () => { listening = false; $('#voice-button').classList.remove('listening'); $('#voice-button').setAttribute('aria-label', 'Start voice input'); $('#voice-button span:last-child').textContent = 'Voice'; $('#message-input').focus(); };
-  try { recognition.start(); } catch { toast('Voice input is unavailable right now. Please type your question.'); }
-});
-$('#voice-settings').addEventListener('click', () => postVoice('settings'));
-document.addEventListener('visibilitychange', () => { if (document.hidden && listening) cancelVoiceInput(); });
-
-return cancelVoiceInput;
+    limitTimer=setTimeout(finish,120000);silenceTimer=setTimeout(finish,15000);startSegment();
+  });
+  $('#voice-settings').addEventListener('click',()=>post('settings'));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)cancel();});
+  return cancel;
 }
