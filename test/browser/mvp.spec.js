@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
 async function ask(page,text){await page.getByRole('textbox',{name:'Your question'}).fill(text);await page.getByRole('button',{name:'Send message'}).click();await expect(page.getByRole('button',{name:'Send message'})).toBeEnabled();}
 test.beforeEach(async({page})=>{await page.route('https://map.concept3d.com/**',route=>route.fulfill({body:'<html><body>Official map fixture</body></html>'}));});
-test('blank Grinnell home has only three tabs and a composer, with no onboarding',async({page})=>{
-  await page.goto('/');await expect(page.locator('.college')).toContainText('Grinnell College');await expect(page.locator('.tabs button')).toHaveText(['Chat','Map','Calendar']);
+test('blank Grinnell home has four tabs and a composer, with no onboarding',async({page})=>{
+  await page.goto('/');await expect(page.locator('.college')).toContainText('Grinnell College');await expect(page.locator('.tabs button')).toHaveText(['Chat','Map','Calendar',"Daily Do's"]);
   await expect(page.locator('#conversation')).toBeEmpty();await expect(page.getByRole('textbox',{name:'Your question'})).toBeVisible();await expect(page.getByRole('button',{name:'Start voice input'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'test-results/mvp-home.png'});
 });
