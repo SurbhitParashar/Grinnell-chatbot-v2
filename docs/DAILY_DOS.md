@@ -17,6 +17,8 @@ Daily Do's brings email-style messages, notifications, tasks, and today's calend
 7. Use **Tomorrow** to defer an item, **Later** to see deferred items, or the task input to add your own work.
 8. Check **Today's timeline** and **Agent activity** for the resulting changes. Reload to confirm that your local work remains saved.
 
+At the bottom, **Generate more tasks** adds five fresh tasks for today without clearing existing items or history. Each click rotates through more task ideas; the added tasks persist after reload.
+
 ## What is connected?
 
 Calendar integration uses the app's working local calendar. Messages, senders, and agent execution are simulated for this feature. No Gmail/Outlook account is connected, no real email is read or sent, and no device notifications are imported. The interface states this explicitly. “Handled” replies are stored in a local outbox represented by the Handled list.
