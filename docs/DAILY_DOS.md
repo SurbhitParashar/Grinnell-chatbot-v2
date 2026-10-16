@@ -19,7 +19,7 @@ The main screen is a compact list. Select an item to expand its message and acti
 7. Use **Tomorrow** to defer an item, **Later** to see deferred items, or the task input to add your own work.
 8. Check **Handled** for replies and completed items, and open the Calendar tab for booked time. Reload to confirm that your local work remains saved.
 
-At the bottom, **Generate more tasks** adds five fresh tasks for today without clearing existing items or history. Each click rotates through more task ideas; the added tasks persist after reload.
+At the bottom, **Generate more** adds two emails with editable suggested replies, two university-style alerts, and one task for today without clearing existing items or history. Each click rotates through different departments and topics. Added items persist after reload. Auto-reply also handles generated emails when enabled.
 
 ## What is connected?
 
