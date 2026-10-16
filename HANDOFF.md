@@ -1,5 +1,9 @@
 # Persona Campus - working status
 
+## Daily Do's simplification - 2026-10-16
+
+Local-only UI now a single list with collapsed per-item details, compact filters/actions, auto-reply, and bottom task generation/incoming/info controls. Removed summary panels, visible activity feed, timeline, headings and instruction copy. Activity records remain stored internally; existing messages/tasks unchanged. Inspect docs/DAILY_DOS.md for current controls.
+
 ## Daily Do's - LOCAL ONLY - 2026-10-16
 
 New fourth tab in root app: daily-dos.js, styled in mvp.css, registered by mvp-app.js and server static allowlist. Unified simulated inbox/tasks/alerts, editable locally recorded replies, auto-reply for new incoming messages, bulk inbox handling, task creation/completion, snooze, activity log, and actual local-calendar blocks with conflict checks. Persistence key persona-daily-dos-v1. No external messages sent or accounts connected. User explicitly requested localhost first; DO NOT deploy until asked. Sites checkout/public site unchanged. Read docs/DAILY_DOS.md. Local server PID 11472 started on port 3000 for user review. Mobile bundle refreshed, no APK built. Validation: 79 unit tests passed; existing full 15-browser suite passed, then all 5 Daily Do's tests passed after adding bulk processing coverage/mobile detail scrolling. Desktop and phone layouts inspected, no page overflow.
