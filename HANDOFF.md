@@ -1,5 +1,9 @@
 # Persona Campus - working status
 
+## Mixed Daily Do's generator - 2026-10-18
+
+Local Generate more now adds 2 emails with editable suggested replies, 2 university-style alerts, and 1 task per batch. Content rotates among advising, careers, CS, student affairs, library, residence life, registrar and ITS topics. Auto-reply applies to generated emails when enabled. UI remains a compact list; public site unchanged. This was implemented in commit 8009a9d; continued this session with startup and verification. Bulk browser test polling now allows 15 seconds for four sequential animated actions on slower machines.
+
 ## Daily Do's simplification - 2026-10-16
 
 Local-only UI now a single list with collapsed per-item details, compact filters/actions, auto-reply, and bottom task generation/incoming/info controls. Removed summary panels, visible activity feed, timeline, headings and instruction copy. Activity records remain stored internally; existing messages/tasks unchanged. Inspect docs/DAILY_DOS.md for current controls.

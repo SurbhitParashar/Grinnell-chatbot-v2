@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 async function openDaily(page){await page.goto('/');await page.getByRole('button',{name:"Daily Do's",exact:true}).click();await page.locator('.daily-item').first().click();}
 test('one-click inbox handling completes messages but keeps newly created work pending',async({page})=>{
  await openDaily(page);await page.getByRole('button',{name:'Handle inbox'}).click();
- await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('persona-daily-dos-v1'))?.items.filter(i=>i.status==='done').length)).toBe(4);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('persona-daily-dos-v1'))?.items.filter(i=>i.status==='done').length),{timeout:15000}).toBe(4);
  const data=await page.evaluate(()=>JSON.parse(localStorage.getItem('persona-daily-dos-v1')));
  expect(data.items.filter(i=>i.kind==='task'&&i.status==='pending')).toHaveLength(3);
  expect(data.items.filter(i=>i.sentReply)).toHaveLength(3);
