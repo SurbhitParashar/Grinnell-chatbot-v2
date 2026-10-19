@@ -1,5 +1,19 @@
 import {test,expect} from '@playwright/test';
 async function ask(page,text){await page.getByLabel('Your question',{exact:true}).fill(text);await page.getByRole('button',{name:'Send message',exact:true}).click();}
+test('point-to-point clarifications retain both endpoints and never substitute GPS for an unknown gate',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'direction from main gate to libray');
+ await expect(page.locator('.answer-title').last()).toHaveText('Which starting place do you mean?');
+ expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
+ await ask(page,'Noyce');await expect(page.locator('.answer-title').last()).toHaveText('Which place do you mean?');
+ await page.locator('.assistant-message').last().getByRole('button',{name:'Directions to Burling Library',exact:true}).click();
+ await expect(page.locator('.route-origin-name')).toContainText('Noyce Science Center');await expect(page.locator('.explorer-route h3')).toHaveText('Burling Library');
+ expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
+});
+test('short A to B request and typed destination choice preserve origin',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'Noyce to libary');
+ await expect(page.locator('.answer-title').last()).toHaveText('Which place do you mean?');await ask(page,'Burling');
+ await expect(page.locator('.route-origin-name')).toContainText('Noyce Science Center');expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
+});
 async function mockLocation(page,result){await page.addInitScript(result=>{Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){window.locationRequests=(window.locationRequests||0)+1;setTimeout(()=>result.error?fail({code:result.error}):ok({coords:{latitude:result.lat,longitude:result.lng,accuracy:result.accuracy||10}}),10);}}});},result);}
 test('chat opens in-app directions from permitted current location, with no external trip',async({page})=>{
  await mockLocation(page,{lat:41.7487,lng:-92.7216});await page.goto('/');await ask(page,'where is Burling Library');await expect(page.locator('#map-view')).toBeVisible();await expect(page.locator('.explorer-route h3')).toHaveText('Burling Library');await expect(page.locator('.route-estimate')).toBeVisible();await expect(page.locator('.campus-route-line')).toHaveCount(1);await expect(page.locator('.campus-origin')).toHaveCount(1);expect(await page.evaluate(()=>window.locationRequests)).toBe(1);expect(page.url()).toContain('127.0.0.1');

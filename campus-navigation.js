@@ -4,7 +4,7 @@ import { CAMPUS_GEOMETRY } from './campus-geometry.js';
 const navNormalize=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().replace(/\bcentre\b/g,'center');
 const navAliases=[['jrc','Rosenfield Center'],['joe rosenfield center','Rosenfield Center'],['hssc','Humanities and Social Studies Center'],['gym','Bear Recreation and Athletic Center'],['sports center','Bear Recreation and Athletic Center'],['pool','Osgood Natatorium'],['bear','Bear Recreation and Athletic Center'],['dining hall','Rosenfield Center'],['marketplace','Rosenfield Center'],['spencer grill','Rosenfield Center'],['global cafe','Humanities and Social Studies Center'],['bucksbaum center for the arts','Bucksbaum Arts Center'],['mac field','MacEachron Field'],['admissions','Admission and Student Financial Services']];
 export function findCampusPlaces(question){
- const q=navNormalize(question);if(!q)return [];
+ const q=navNormalize(question).replace(/\b(libray|libary|libarary)\b/g,'library');if(!q)return [];
  const scores=new Map();
  for(const [alias,name] of navAliases)if((' '+q+' ').includes(' '+alias+' ')){const p=CAMPUS_PLACES.find(p=>p.name===name);if(p)scores.set(p.id,100+alias.length);}
  const stop=new Set(['where','is','are','the','a','an','to','from','me','my','current','location','please','show','find','on','map','campus','college','grinnell','how','do','i','get','go','take','navigate','directions','can','you','tell','about','of','in','at','near','nearby','here','now','walk','walking','way','want','need','reach']);
@@ -22,19 +22,21 @@ export function findCampusPlaces(question){
 export function campusNavigationRequest(question,previousPlaces=[]){
  const q=navNormalize(question);
  if(/\b(dont|don t|do not|never)\b/.test(q)||/\b(block|book|schedule|calendar|cancel)\b/.test(q))return null;
- const intent=/\b(where|directions|navigate|navigation|locate|location of|take me|show me|how (do|can) i (get|go|reach)|how to (get|go|reach)|go to|walk to|route)\b/.test(q);
+ const intent=/\b(where|directions?|navigate|navigation|locate|location of|take me|show me|how (do|can) i (get|go|reach)|how to (get|go|reach)|go to|walk to|route)\b/.test(q);
  const between=q.match(/\bbetween (.+?) and (.+)$/),reverse=q.match(/(?:how far is|how long (?:is the walk )?to|distance to) (.+?) from (.+)$/);
- const fromTo=q.match(/\bfrom (.+?) to (.+)$/)||(between?[null,between[1],between[2]]:reverse?[null,reverse[2],reverse[1]]:null);
+ const fromTo=q.match(/\bfrom (.+?) to (.+)$/)||(between?[null,between[1],between[2]]:reverse?[null,reverse[2],reverse[1]]:!intent?q.match(/^(.+?) to (.+)$/):null);
  const candidates=findCampusPlaces(fromTo?fromTo[2]:q);
  const direct=candidates.some(p=>q.split(' ').every(word=>navNormalize(p.name).split(' ').includes(word)))||navAliases.some(([a])=>a===q);
- if(!intent&&!direct&&!/\b(how far|how long|walking time|walk time|distance|route)\b/.test(q))return null;
+ if(!intent&&!direct&&!fromTo&&!/\b(how far|how long|walking time|walk time|distance|route)\b/.test(q))return null;
  const places=candidates.length?candidates:/\b(there|that place|it)\b/.test(q)?previousPlaces:[];
  const starts=fromTo?findCampusPlaces(fromTo[1]):[];
- return {places,start:starts.length===1?starts[0]:null};
+ const current=fromTo&&/^(?:here|me|my (?:current )?location|current location)$/.test(fromTo[1]);
+ return {places,start:starts.length===1?starts[0]:null,starts,startText:fromTo?.[1]||'',destinationText:fromTo?.[2]||'',needsStart:!!fromTo&&!current&&starts.length!==1};
 }
 
 export function campusMapQuestion(question){
  const q=navNormalize(question);if(/\b(block|book|schedule|calendar|dont|don t|do not)\b/.test(q))return null;
+ if(/\bfrom .+ to .+/.test(q))return null;
  if(/\b(3d|2d)\b/.test(q)&&/\b(map|view|campus|show|switch)\b/.test(q))return {type:'explore',group:'places',mode:q.includes('3d')?'3d':'2d',title:'Campus map',body:'Switching the campus map view. The 3D heights are illustrative.'};
  if(/\b(where am i|my (?:current )?location|locate me)\b/.test(q)&&!findCampusPlaces(q).length)return {type:'nearby',group:'places',title:'Your location on campus',body:'Use browser location or choose a campus starting place to see nearby landmarks.'};
  if(/\b(wheelchair|step free|accessible route|accessible path)\b/.test(q))return {type:'explore',group:'access',title:'Campus accessibility',body:'The map shows college-listed accessible entrances, parking, and restrooms. The walking preview is not a verified step-free route and may include stairs. Check the official accessibility map for access details.'};

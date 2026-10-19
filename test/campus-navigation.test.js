@@ -13,6 +13,16 @@ test('computed path uses only permitted connected ways and refuses remote coordi
  for(let i=1;i<r.points.length;i++)assert.ok(edges.has(JSON.stringify([r.points[i-1],r.points[i]])));
  assert.ok(campusWalkingRoute({lat:0,lng:0},b).error);assert.ok(campusWalkingRoute(b,b).arrived);
 });
+test('point-to-point directions preserve unresolved endpoints and accept common library typos',()=>{
+ const gate=campusNavigationRequest('direction from main gate to libray');
+ assert.equal(gate.needsStart,true);assert.equal(gate.startText,'main gate');assert.equal(gate.places.length,2);
+ const known=campusNavigationRequest('Noyce to Burling');assert.equal(known.start.name,'Noyce Science Center');assert.equal(known.places[0].name,'Burling Library');
+ const library=campusNavigationRequest('direction from Noyce to libary');assert.equal(library.start.name,'Noyce Science Center');assert.equal(library.places.length,2);
+ assert.equal(campusNavigationRequest('direction from library to JRC').needsStart,true);
+ assert.equal(campusNavigationRequest('directions from my current location to Burling').needsStart,false);
+ assert.equal(campusNavigationRequest('take me to Noyce').needsStart,false);
+ assert.equal(campusMapQuestion('directions from Noyce to dining hall'),null);
+});
 import {campusMapQuestion,nearestCampusPlaces} from '../campus-navigation.js';
 test('map question coverage routes categories, modes, nearby anchors and limits appropriately',()=>{
  for(const [q,type,group] of [

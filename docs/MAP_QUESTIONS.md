@@ -7,6 +7,8 @@ These use the official landmark snapshot and the app's own map. They do not requ
 | Find a named place | Where is Burling Library? / Take me to JRC / Locate Renfrow Hall / Noyce / Where is the pool? | Opens the destination under Map and asks the browser for location, with a manual campus start available. |
 | Route between places | Directions from Noyce to Burling / How far is Renfrow Hall from Burling Library? / Walking time from JRC to Renfrow | Uses the named start without GPS; shows a mapped-path preview and approximate distance/time when connected. |
 | Ambiguous name | Where is the library? | Offers Burling and Kistle rather than guessing. |
+| Point-to-point shorthand | Noyce to Burling / Direction from Noyce to libray | Accepts singular direction and common library misspellings. Library choices retain the starting point; click a choice or type its name. |
+| Unrecognized starting point | Direction from main gate to library | Asks which entrance or nearby building you mean; no Main Gate landmark exists in the current dataset. Keeps the destination while you clarify, or offers an explicit current-location choice. |
 | Whole map and views | Open campus map / Show campus in 3D / Switch map to 2D | Opens the map or changes perspective. |
 | Find yourself | Where am I? / Show my current location | Requests location and shows nearby campus landmarks. Outside-campus or poor accuracy offers a manual start. |
 | Nearby parking | Find parking near Burling Library / Nearest parking near me | Ranks listed parking by straight-line distance; select an item for a mapped walking preview. This does not show space availability or parking eligibility. |

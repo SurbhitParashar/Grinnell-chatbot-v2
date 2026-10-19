@@ -1,5 +1,11 @@
 # Persona Campus - working status
 
+## Point-to-point chat clarification published - 2026-10-19
+
+Added singular direction, bare A to B, and library misspellings (libray/libary/libarary). Explicit unknown or ambiguous starting places now ask for clarification instead of using GPS silently. Main Gate is not a landmark in the dataset; ask for an entrance/nearby building or offer explicit current location. Chat remembers the other endpoint while users type a clarification, and library choice buttons retain the named start. Explicit from/to directions take precedence over category browsing. Regression fixed so take me to Noyce remains a current-location request.
+
+Validation: 4 unit tests and all 9 navigation browser tests passed after the fix. Expo HTML regenerated, no new APK. Published version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_aac5427e74048191ac75945deb5d2ab7; deployment appgdep_6ad63380aad08191886b8ee8d55d9ba5 succeeded; Sites source 5f097a183c8b64eaea4751a430bf7937f69c171c. Public URL unchanged. Prior localhost PID is no longer running; test server was automatically stopped by Playwright.
+
 ## Chat-to-map directions published - 2026-10-19
 
 Chat now resolves campus places/aliases, asks about ambiguous destinations, and opens the internal Map tab with directions. Named from/to requests skip GPS; other directions request browser location with timeout, accuracy checks, and a manual campus starting point fallback. Coordinates stay in memory. Routes follow the bundled permitted walking network; building connectors and walking times are approximate, not verified entrances or step-free routes. No off-campus route is invented.
