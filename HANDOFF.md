@@ -1,5 +1,13 @@
 # Persona Campus - working status
 
+## Saved starting pins and A/B route markers - 2026-10-19
+
+Unknown starting names such as main gate now open a map picker when the destination resolves. Choose among destinations in the panel, tap the map or use its center after panning. The point is user-selected, not an official entrance. Its name/coordinates persist on this device in persona-campus-start-pins; repeated from/to requests reuse it. Main/mian gate spelling normalized. Move pin allows repositioning; browser GPS is still not saved. Map displays labeled A/B markers and fits routes above the panel in 2D/3D. Known-place routing and ambiguous known starts remain supported.
+
+Official-site search did not verify a Main Gate campus landmark. Do not replace the user-selected pin with invented coordinates. Docs updated. Four unit tests and nine navigation browser tests passed; enhanced saved-pin/reload/3D test passed separately after layout refinement. Phone screenshot reviewed at artifacts/campus-saved-start-pin.png. Mobile bundle regenerated, no APK.
+
+Published successfully: version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_fa1d9ca530fc81919a134c50e329ddce; deployment appgdep_6ad63bd8b67481918c76537819f7941f; Sites source 530d7d53158ef1d360309423e565e7eac560a983. Existing public URL unchanged.
+
 ## Point-to-point chat clarification published - 2026-10-19
 
 Added singular direction, bare A to B, and library misspellings (libray/libary/libarary). Explicit unknown or ambiguous starting places now ask for clarification instead of using GPS silently. Main Gate is not a landmark in the dataset; ask for an entrance/nearby building or offer explicit current location. Chat remembers the other endpoint while users type a clarification, and library choice buttons retain the named start. Explicit from/to directions take precedence over category browsing. Regression fixed so take me to Noyce remains a current-location request.

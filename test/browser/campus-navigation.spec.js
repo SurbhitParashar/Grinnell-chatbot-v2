@@ -1,13 +1,22 @@
 import {test,expect} from '@playwright/test';
 async function ask(page,text){await page.getByLabel('Your question',{exact:true}).fill(text);await page.getByRole('button',{name:'Send message',exact:true}).click();}
-test('point-to-point clarifications retain both endpoints and never substitute GPS for an unknown gate',async({page})=>{
- await mockLocation(page,{error:1});await page.goto('/');await ask(page,'direction from main gate to libray');
- await expect(page.locator('.answer-title').last()).toHaveText('Which starting place do you mean?');
+test('unknown entrance opens map pinning, labels both endpoints, and reuses saved pin',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'map me from mian gate to libray');
+ await expect(page.locator('#map-view')).toBeVisible();await expect(page.locator('.route-status')).toContainText('Tap the map');
+ await expect(page.getByLabel('Route destination').locator('option:checked')).toHaveText('Burling Library');
  expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
- await ask(page,'Noyce');await expect(page.locator('.answer-title').last()).toHaveText('Which place do you mean?');
- await page.locator('.assistant-message').last().getByRole('button',{name:'Directions to Burling Library',exact:true}).click();
- await expect(page.locator('.route-origin-name')).toContainText('Noyce Science Center');await expect(page.locator('.explorer-route h3')).toHaveText('Burling Library');
+ const point=await page.locator('.campus-scene').evaluate(svg=>{const p=new DOMPoint((-92.7216+92.721)*83100,(41.750-41.7510)*111320).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y};});
+ await page.mouse.click(point.x,point.y);
+ await expect(page.locator('.campus-origin')).toContainText('main gate');await expect(page.locator('.campus-destination')).toContainText('Burling Library');await expect(page.locator('.campus-route-line')).toHaveCount(1);
+ await page.reload();await ask(page,'map me from main gate to Burling');
+ await expect(page.locator('.route-origin-name')).toContainText('main gate');await expect(page.locator('.campus-route-line')).toHaveCount(1);
  expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
+ await page.getByRole('button',{name:'Move main gate pin'}).click();await expect(page.locator('.route-status')).toContainText('Tap the map');
+ await page.getByRole('button',{name:'3D',exact:true}).click();
+ await page.getByRole('button',{name:'Use map center as starting point',exact:true}).click();
+ await expect(page.locator('.campus-origin')).toContainText('main gate');
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('persona-campus-start-pins'))['main gate']);expect(saved.lat).toBeGreaterThan(41.741);expect(saved.lat).toBeLessThan(41.758);
+ await page.screenshot({path:'artifacts/campus-saved-start-pin.png'});
 });
 test('short A to B request and typed destination choice preserve origin',async({page})=>{
  await mockLocation(page,{error:1});await page.goto('/');await ask(page,'Noyce to libary');

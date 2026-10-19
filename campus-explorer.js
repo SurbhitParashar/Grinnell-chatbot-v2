@@ -1,6 +1,6 @@
 import { CAMPUS_PLACES, CAMPUS_META } from './campus-landmarks.js';
 import { CAMPUS_GEOMETRY } from './campus-geometry.js';
-import { campusWalkingRoute, withinCampusView, nearestCampusPlaces, campusSearchText } from './campus-navigation.js';
+import { campusWalkingRoute, withinCampusView, nearestCampusPlaces, campusSearchText, saveCampusStart } from './campus-navigation.js';
 const explorerInstances=new WeakMap();
 const mapEscape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MAP_GROUPS=[['places','Campus','#b4513e'],['buildings','Academic & offices','#b4513e'],['residences','Living','#bd8a56'],['outdoors','Outdoors','#4f8764'],['athletics','Athletics','#66858f'],['art','Art','#9a789c'],['services','Services','#b4513e'],['parking','Parking','#8c8063'],['access','Accessibility','#4b7ba4'],['facilities','Restrooms & more','#8d739d'],['sustainability','Sustainability','#4f8764'],['updates','Map advisories','#a36038'],['all','Everything','#b4513e']];
@@ -53,18 +53,20 @@ export function mountCampusExplorer(element){
     const connectors=[[[origin.lat,origin.lng],r.points[0]],[r.points.at(-1),[selected.lat,selected.lng]]];
     out+=connectors.map(points=>`<path class="campus-route-connector" d="${path(points)}" fill="none" stroke="#2476b6" stroke-width="2" stroke-dasharray="4 4"/>`).join('');
    }
-   out+=`<g class="campus-origin" transform="translate(${x} ${y})"><circle r="10" fill="#2476b6" fill-opacity=".18"/><circle r="4" fill="#2476b6" stroke="white" stroke-width="2"/><title>${mapEscape(origin.name||'Your location')}</title></g>`;
+   out+=routeMarker(origin,'A','campus-origin','#2476b6');
   }
+  if(navigation&&selected)out+=routeMarker(selected,'B','campus-destination','#b4513e');
   out+='<g class="scene-labels"></g>';
   $('.scene-content').innerHTML=out;updateLabels();$('.explorer-compass span').style.transform=mode==='3d'?'rotate(-23deg)':'';$('.explorer-hint').textContent=mode==='3d'?'Illustrative heights · Actual mapped footprints':'Drag to explore · Pinch to zoom';
  }
+ function routeMarker(p,letter,cls,fill){const [x,y]=project(p.lat,p.lng);return `<g class="${cls}" transform="translate(${x} ${y})"><g class="route-pin-symbol"><circle r="12" fill="${fill}" stroke="white" stroke-width="2"/><text text-anchor="middle" y="4" fill="white" font-size="12" font-weight="700">${letter}</text><text class="route-pin-label" x="17" y="4" font-size="12" font-weight="700" fill="#182c37" stroke="white" stroke-width="3" paint-order="stroke">${mapEscape(p.name||'Your location')}</text></g><title>${letter}: ${mapEscape(p.name||'Your location')}</title></g>`;}
  function updateLabels(){
   const layer=$('.scene-labels');if(!layer||!view)return;
   const scale=svg.getScreenCTM()?.a||1;if(!scale)return;
   const size=11/scale,pad=6/scale,occupied=[];
   const places=filtered().filter(p=>p.onCampus&&(p.id===selected?.id||view.w<650||keyPlaces.some(k=>p.name.includes(k))));
   const labels=[];
-  for(const p of places.sort((a,b)=>Number(b.id===selected?.id)-Number(a.id===selected?.id))){
+  for(const p of places.filter(p=>!navigation||(!selected||mapDistance(p,selected)>45)&&(!navigation.origin||mapDistance(p,navigation.origin)>45)).sort((a,b)=>Number(b.id===selected?.id)-Number(a.id===selected?.id))){
    const [px,py]=project(p.lat,p.lng);if(px<view.x||px>view.x+view.w||py<view.y||py>view.y+view.h)continue;
    const label=p.name.replace('Humanities and Social Studies Center','Humanities & Social Studies').replace('Admission and Student Financial Services','Admission & Financial Services').replace('Bear Recreation and Athletic Center','Bear Athletic Center');
    const width=label.length*size*.52,x=px+pad,y=py-size*.65,box=[x,y-size,width,size+pad];
@@ -73,27 +75,33 @@ export function mountCampusExplorer(element){
    if(occupied.some(o=>box[0]<o[0]+o[2]&&box[0]+box[2]>o[0]&&box[1]<o[1]+o[3]&&box[1]+box[3]>o[1]))continue;
    occupied.push(box);labels.push(`<text class="scene-label" style="font-size:${size}px;stroke-width:${3/scale}px" x="${box[0]}" y="${y}" data-place="${p.id}">${mapEscape(label)}</text>`);
   }
-  layer.innerHTML=labels.join('');svg.querySelectorAll('.campus-route-line').forEach(p=>p.setAttribute('stroke-width',5/scale));svg.querySelectorAll('.campus-route-connector').forEach(p=>{p.setAttribute('stroke-width',2/scale);p.setAttribute('stroke-dasharray',`${4/scale} ${4/scale}`);});svg.querySelectorAll('.scene-pin').forEach(g=>{g.querySelector('circle:last-child').setAttribute('r',(g.classList.contains('active')?5:2.8)/scale);g.querySelector('circle:last-child').setAttribute('stroke-width',1/scale);});
+  layer.innerHTML=labels.join('');svg.querySelectorAll('.route-pin-symbol').forEach(g=>g.setAttribute('transform',`scale(${1/scale})`));svg.querySelectorAll('.campus-route-line').forEach(p=>p.setAttribute('stroke-width',5/scale));svg.querySelectorAll('.campus-route-connector').forEach(p=>{p.setAttribute('stroke-width',2/scale);p.setAttribute('stroke-dasharray',`${4/scale} ${4/scale}`);});svg.querySelectorAll('.scene-pin').forEach(g=>{g.querySelector('circle:last-child').setAttribute('r',(g.classList.contains('active')?5:2.8)/scale);g.querySelector('circle:last-child').setAttribute('stroke-width',1/scale);});
  }
  function detail(p){const d=$('.explorer-detail');d.hidden=false;const source=mapEscape(p.source);d.innerHTML=`<button class="explorer-detail-close" aria-label="Close place details">×</button><small>${mapEscape(p.categories.join(' · '))}</small><h3>${mapEscape(p.name)}</h3>${summaries[p.name]?`<p>${mapEscape(summaries[p.name])}</p>`:''}${p.address?`<p>${mapEscape(p.address)}</p>`:''}<p class="explorer-coordinate">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.onCampus?'':' · Beyond the campus view'}</p>${p.groups.includes('access')?'<p>College-listed accessibility feature. Check the official entry for current access details; this view does not certify an accessible route.</p>':''}${p.groups.includes('updates')?'<p>Advisory in the college map snapshot. Check the official entry for current dates and status.</p>':''}<div class="explorer-detail-links"><a href="${source}" target="_blank" rel="noopener">Official details &#8599;</a>${p.links.length?`<a href="${mapEscape(p.links[0])}" target="_blank" rel="noopener">College page &#8599;</a>`:''}<button data-navigate="${p.id}">Directions here</button></div>`;}
  function select(id,{keepNavigation=false}={}){if(!keepNavigation){locationRequest++;navigation=null;$('.explorer-route').hidden=true;}const p=CAMPUS_PLACES.find(p=>p.id===id);if(!p)return;selected=p;listing();draw();detail(p);element.classList.remove('show-places');$('.explorer-list-toggle').setAttribute('aria-expanded','false');if(p.onCampus){const [x,y]=project(p.lat,p.lng);const w=Math.min(home.w,550),h=w*home.h/home.w;view={x:x-w/2,y:y-h*.38,w,h};applyView();}else {view={...home};applyView();}}
  function routePanel(){
   const panel=$('.explorer-route');if(!navigation){panel.hidden=true;return;}if(navigation.kind==='nearby'){nearbyPanel();return;}if(!selected){panel.hidden=true;return;}panel.hidden=false;$('.explorer-detail').hidden=true;
-  const n=navigation,r=n.route,origins=CAMPUS_PLACES.filter(p=>p.onCampus&&p.groups.some(g=>['buildings','residences','services','athletics','outdoors'].includes(g))).sort((a,b)=>a.name.localeCompare(b.name));
-  panel.innerHTML=`<button class="explorer-detail-close" data-location="clear" aria-label="Close directions">×</button><small>Walking on campus</small><h3>${mapEscape(selected.name)}</h3><p class="route-status" role="status">${mapEscape(n.message||'Choose where to start.')}</p>${r&&!r.error?`<strong class="route-estimate">${r.arrived?'You are near this place':`About ${r.minutes} min · ${r.meters} m`}</strong><p class="route-origin-name">From ${mapEscape(n.origin.name||'your location')}${n.origin.accuracy?` · accuracy ±${Math.round(n.origin.accuracy)} m`:''}</p>`:''}<div class="route-start-controls"><button data-location="current" ${n.busy?'disabled':''}>${n.busy?'Finding your location…':'Use my location'}</button><label><span>Or start from</span><select aria-label="Starting campus place"><option value="">Choose a campus place</option>${origins.map(p=>`<option value="${p.id}" ${n.origin?.id===p.id?'selected':''}>${mapEscape(p.name)}</option>`).join('')}</select></label></div>${r&&!r.error?`<details class="route-notes"><summary>Path details</summary><p>Approximate path preview from the mapped network. Dotted ends connect to place markers, not verified entrances. Follow posted signs; closures and accessibility are not verified.</p>${r.steps?.length?`<ol>${r.steps.map(s=>`<li>${mapEscape(s.name)} · ${Math.round(s.meters)} m${s.stairs?' (stairs)':''}</li>`).join('')}</ol>`:''}</details>`:'<p class="route-privacy">Location stays in this tab. You can use a campus starting place without sharing it.</p>'}`;
+  const n=navigation;panel.classList.toggle('picking-start',!!n.picking);
+  if(n.picking){panel.innerHTML=`<button data-location="clear" aria-label="Close directions">Close</button><h3>Mark ${mapEscape(n.pinLabel)}</h3><p class="route-status">Tap the map to place A: ${mapEscape(n.pinLabel)}. It will be saved on this device as your own starting pin.</p><label class="pin-destination">Destination B<select aria-label="Route destination">${n.destinations.map(p=>`<option value="${p.id}" ${p.id===selected.id?'selected':''}>${mapEscape(p.name)}</option>`).join('')}</select></label><button data-location="center">Use map center as starting point</button><p>Drag or zoom to position the map. Your pin is not a verified college entrance.</p>`;return;}
+  const r=n.route,origins=CAMPUS_PLACES.filter(p=>p.onCampus&&p.groups.some(g=>['buildings','residences','services','athletics','outdoors'].includes(g))).sort((a,b)=>a.name.localeCompare(b.name));
+  panel.innerHTML=`<button class="explorer-detail-close" data-location="clear" aria-label="Close directions">×</button><small>Walking on campus</small><h3>${mapEscape(selected.name)}</h3><p class="route-status" role="status">${mapEscape(n.message||'Choose where to start.')}</p>${r&&!r.error?`<strong class="route-estimate">${r.arrived?'You are near this place':`About ${r.minutes} min · ${r.meters} m`}</strong><p class="route-origin-name">From ${mapEscape(n.origin.name||'your location')}${n.origin.accuracy?` · accuracy ±${Math.round(n.origin.accuracy)} m`:''}</p>`:''}${n.pinLabel?`<button data-location="repin">Move ${mapEscape(n.pinLabel)} pin</button><p class="route-privacy">Your selected starting pin${n.savedPin?" - saved on this device":" - not saved on this device"}.</p>`:""}<div class="route-start-controls"><button data-location="current" ${n.busy?'disabled':''}>${n.busy?'Finding your location…':'Use my location'}</button><label><span>Or start from</span><select aria-label="Starting campus place"><option value="">Choose a campus place</option>${origins.map(p=>`<option value="${p.id}" ${n.origin?.id===p.id?'selected':''}>${mapEscape(p.name)}</option>`).join('')}</select></label></div>${r&&!r.error?`<details class="route-notes"><summary>Path details</summary><p>Approximate path preview from the mapped network. Dotted ends connect to place markers, not verified entrances. Follow posted signs; closures and accessibility are not verified.</p>${r.steps?.length?`<ol>${r.steps.map(s=>`<li>${mapEscape(s.name)} · ${Math.round(s.meters)} m${s.stairs?' (stairs)':''}</li>`).join('')}</ol>`:''}</details>`:'<p class="route-privacy">Location stays in this tab. You can use a campus starting place without sharing it.</p>'}`;
  }
  function fitRoute(){
-  if(!navigation?.origin||!home)return;const r=navigation.route;if(!r||r.error)return;
-  const points=[...r.points,[navigation.origin.lat,navigation.origin.lng],[selected.lat,selected.lng]].map(p=>project(...p));const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-  let w=Math.max(240,Math.max(...xs)-Math.min(...xs)+120),h=Math.max(300,(Math.max(...ys)-Math.min(...ys)+120)*1.8),ratio=home.w/home.h;
-  if(w/h<ratio)w=h*ratio;else h=w/ratio;
-  view={x:(Math.min(...xs)+Math.max(...xs)-w)/2,y:(Math.min(...ys)+Math.max(...ys))/2-h*.30,w,h};applyView();
+  if(!navigation?.origin||!selected||!home)return;
+  const points=[...(navigation.route?.points||[]),[navigation.origin.lat,navigation.origin.lng],[selected.lat,selected.lng]].map(p=>project(...p));
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),rect=stage.getBoundingClientRect();
+  const available=Math.max(100,rect.height-$('.explorer-route').offsetHeight-65);
+  const dx=Math.max(100,Math.max(...xs)-Math.min(...xs)),dy=Math.max(100,Math.max(...ys)-Math.min(...ys));
+  const scale=Math.min(Math.max(80,rect.width-110)/dx,Math.max(50,available-65)/dy);
+  const w=rect.width/scale,h=rect.height/scale;
+  view={x:(Math.min(...xs)+Math.max(...xs)-w)/2,y:(Math.min(...ys)+Math.max(...ys))/2-(available/2+10)/scale,w,h};applyView();
  }
  function useOrigin(origin){
   if(!navigation||(!selected&&navigation.kind!=='nearby'))return;
-  navigation.busy=false;navigation.origin=null;navigation.route=null;if(navigation.kind==='nearby')navigation.matches=[];
+  navigation.picking=false;navigation.busy=false;navigation.origin=null;navigation.route=null;if(navigation.kind==='nearby')navigation.matches=[];
   if(!withinCampusView(origin)){navigation.message='Your location is outside this campus map. Choose a campus starting place below.';routePanel();draw();return;}
   if(origin.accuracy>100){navigation.message='Location accuracy is too low for campus directions. Try again outdoors or choose a starting place.';routePanel();draw();return;}
+  if(!origin.custom){navigation.pinLabel=null;navigation.savedPin=false;}
   navigation.origin=origin;
   if(navigation.kind==='nearby'){navigation.matches=nearestCampusPlaces(origin,group,query);navigation.message=`Near ${origin.name||'your location'} · straight-line distances`;routePanel();draw();const [x,y]=project(origin.lat,origin.lng);const w=650,h=w*home.h/home.w;view={x:x-w/2,y:y-h*.3,w,h};applyView();return;}
   navigation.route=campusWalkingRoute(origin,selected);navigation.message=navigation.route.error||'Blue line: mapped walking path.';
@@ -112,7 +120,19 @@ export function mountCampusExplorer(element){
   query='';const destination=CAMPUS_PLACES.find(p=>p.id===id);group=destination?.groups.some(g=>['buildings','residences','services','athletics','outdoors','art'].includes(g))?'places':destination?.groups[0]||'all';$('.explorer-search input').value='';element.querySelectorAll('[data-layer]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.layer===group)));
   select(id);if(!selected)return;if(override)selected={...selected,lat:override.lat,lng:override.lng};navigation={origin:null,route:null,busy:false,message:''};
   if(!selected.onCampus){navigation.message='This destination is beyond the campus walking map. Its location and official details are available in the place list.';routePanel();return;}
+  if(start?.custom){navigation.pinLabel=start.name;navigation.savedPin=true;navigation.destinations=[selected];}
   routePanel();if(start)useOrigin({...start,name:start.name});else locate();
+ }
+ function pickStart(label,destinations){
+  label=label.replace(/\bmian\b/gi,'main');startNavigation(destinations[0].id,{...destinations[0],name:label});locationRequest++;
+  navigation={picking:true,pinLabel:label,destinations,origin:null,route:null,busy:false};routePanel();fit();draw();
+ }
+ function pinAt(x,y){
+  if(!navigation?.picking)return;
+  if(mode==='3d'){const originalY=(y+.13*x)/.6964;x=x-.28*originalY;y=originalY;}
+  const point={lat:41.750-y/111320,lng:x/83100-92.721,name:navigation.pinLabel,custom:true};
+  if(!withinCampusView(point)){navigation.message='Choose a point within campus.';$('.route-status').textContent=navigation.message;return;}
+  navigation.savedPin=saveCampusStart(navigation.pinLabel,point);useOrigin(point);
  }
  function explore(options={}){
   locationRequest++;navigation=null;selected=null;$('.explorer-route').hidden=true;$('.explorer-detail').hidden=true;
@@ -124,16 +144,16 @@ export function mountCampusExplorer(element){
  }
  function nearby(options={}){explore(options);navigation={kind:'nearby',matches:[],origin:null,busy:false,message:'Choose a starting place or share your location.'};routePanel();if(options.anchor)useOrigin(options.anchor);else locate();}
  function nearbyPanel(){
-  const n=navigation,panel=$('.explorer-route');panel.hidden=false;$('.explorer-detail').hidden=true;
+  const n=navigation,panel=$('.explorer-route');panel.classList.remove('picking-start');panel.hidden=false;$('.explorer-detail').hidden=true;
   const origins=CAMPUS_PLACES.filter(p=>p.onCampus&&p.groups.some(g=>['buildings','residences','services','athletics','outdoors'].includes(g))).sort((a,b)=>a.name.localeCompare(b.name));
   const title=MAP_GROUPS.find(g=>g[0]===group)?.[1]||'Places';
   panel.innerHTML=`<button class="explorer-detail-close" data-location="clear" aria-label="Close directions">×</button><small>Nearby on campus</small><h3>${mapEscape(title)}</h3><p class="route-status" role="status">${mapEscape(n.message)}</p>${n.matches?.length?`<div class="nearby-places">${n.matches.map(p=>`<button data-nearby-place="${p.id}"><span>${mapEscape(p.name)}</span><small>${p.distance} m &#8594;</small></button>`).join('')}</div>`:''}<div class="route-start-controls"><button data-location="current" ${n.busy?'disabled':''}>${n.busy?'Finding your location…':'Use my location'}</button><label><span>Or start from</span><select aria-label="Starting campus place"><option value="">Choose a campus place</option>${origins.map(p=>`<option value="${p.id}" ${n.origin?.id===p.id?'selected':''}>${mapEscape(p.name)}</option>`).join('')}</select></label></div>`;
  }
- element.addEventListener('change',e=>{if(e.target.matches('[aria-label="Starting campus place"]')){const p=CAMPUS_PLACES.find(p=>p.id===e.target.value);if(p){locationRequest++;useOrigin({...p,name:p.name});}}});
+ element.addEventListener('change',e=>{if(e.target.matches('[aria-label="Route destination"]')&&navigation?.picking){selected=CAMPUS_PLACES.find(p=>p.id===e.target.value);draw();return;}if(e.target.matches('[aria-label="Starting campus place"]')){const p=CAMPUS_PLACES.find(p=>p.id===e.target.value);if(p){locationRequest++;useOrigin({...p,name:p.name});}}});
  function zoom(factor){if(!view||!home)return;const w=Math.min(home.w*2,Math.max(130,view.w*factor)),h=w*home.h/home.w;view={x:view.x+(view.w-w)/2,y:view.y+(view.h-h)/2,w,h};applyView();}
  function redraw(){draw();listing();if(!view)fit();}
  $('.explorer-search input').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();listing();draw();element.classList.add('show-places');$('.explorer-list-toggle').setAttribute('aria-expanded','true');});
- element.addEventListener('click',e=>{const place=e.target.closest('[data-place]');if(place&&!dragged){select(place.dataset.place);return;}const b=e.target.closest('button');if(!b)return;
+ element.addEventListener('click',e=>{const place=e.target.closest('[data-place]');if(place&&!dragged&&!navigation?.picking){select(place.dataset.place);return;}const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mode){mode=b.dataset.mode;element.querySelectorAll('[data-mode]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));draw();fit();if(selected?.onCampus){select(selected.id,{keepNavigation:true});if(navigation){$('.explorer-detail').hidden=true;fitRoute();}}}
   if(b.dataset.layer){group=b.dataset.layer;element.querySelectorAll('[data-layer]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));redraw();}
   if(b.dataset.zoom){if(b.dataset.zoom==='home'){locationRequest++;navigation=null;$('.explorer-route').hidden=true;selected=null;$('.explorer-detail').hidden=true;fit();draw();listing();}else zoom(b.dataset.zoom==='in'?.72:1.4);}
@@ -141,6 +161,8 @@ export function mountCampusExplorer(element){
   if(b.classList.contains('explorer-detail-close')){$('.explorer-detail').hidden=true;selected=null;draw();listing();}
   if(b.dataset.nearbyPlace){const destination=navigation?.matches?.find(p=>p.id===b.dataset.nearbyPlace),origin=navigation?.origin;if(destination)startNavigation(destination.id,origin,destination);}
   if(b.dataset.navigate)startNavigation(b.dataset.navigate);
+  if(b.dataset.location==='repin'){locationRequest++;navigation.picking=true;navigation.origin=null;navigation.route=null;routePanel();draw();}
+  if(b.dataset.location==='center')pinAt(view.x+view.w/2,view.y+view.h/2);
   if(b.dataset.location==='current')locate();
   if(b.dataset.location==='clear'){locationRequest++;navigation=null;$('.explorer-route').hidden=true;draw();if(selected)detail(selected);}
   if(b.classList.contains('explorer-info')){locationRequest++;navigation=null;$('.explorer-route').hidden=true;const d=$('.explorer-detail');d.hidden=false;d.innerHTML=`<button class="explorer-detail-close" aria-label="Close place details">×</button><h3>About this campus view</h3><p>${CAMPUS_META.locations} public locations across ${CAMPUS_META.categoryCount} college map categories. ${CAMPUS_META.onCampus} are in the campus area; the others remain searchable.</p><p>Snapshot: ${CAMPUS_META.updated}. Names, coordinates, parking, art, outdoor areas and access markers come from Grinnell's official map. Building footprints, streets and paths come from OpenStreetMap.</p><p>3D is an illustrative extrusion, not a measured building model. No indoor floor plans or live closures are provided. Walking previews use mapped paths and are not verified step-free routes.</p><div class="explorer-detail-links"><a href="https://www.grinnell.edu/campus-life/grinnell/maps" target="_blank" rel="noopener">Official campus map</a><a href="https://www.grinnell.edu/accessibility-map" target="_blank" rel="noopener">Official accessibility map</a><a href="/campus-geometry.js" target="_blank" rel="noopener">OSM geometry · ODbL</a></div>`;}
@@ -148,9 +170,9 @@ export function mountCampusExplorer(element){
  svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.89);},{passive:false});
  svg.addEventListener('pointerdown',e=>{if(!view)return;svg.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});dragged=false;gesture={view:{...view},points:[...pointers.values()],scale:svg.getScreenCTM()?.a||1,place:pointers.size===1?e.target.closest('[data-place]')?.dataset.place:null};});
  svg.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId)||!gesture)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const ps=[...pointers.values()];if(ps.length===2&&gesture.points.length===2){const distance=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);const f=distance(gesture.points)/Math.max(1,distance(ps));const w=Math.min(home.w*2,Math.max(130,gesture.view.w*f)),h=w*home.h/home.w;view={x:gesture.view.x+(gesture.view.w-w)/2,y:gesture.view.y+(gesture.view.h-h)/2,w,h};dragged=true;}else if(ps.length===1){const dx=ps[0].x-gesture.points[0].x,dy=ps[0].y-gesture.points[0].y;if(Math.hypot(dx,dy)>5)dragged=true;view={...gesture.view,x:gesture.view.x-dx/gesture.scale,y:gesture.view.y-dy/gesture.scale};}applyView();});
- const end=e=>{const tapped=!dragged&&e.type==='pointerup'&&gesture?.place;pointers.delete(e.pointerId);if(tapped)select(tapped);if(!pointers.size)gesture=null;else gesture={view:{...view},points:[...pointers.values()],scale:svg.getScreenCTM()?.a||1};setTimeout(()=>dragged=false,0);};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+ const end=e=>{const tapped=!dragged&&e.type==='pointerup'&&gesture?.place;pointers.delete(e.pointerId);if(!dragged&&e.type==='pointerup'&&navigation?.picking){const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());pinAt(point.x,point.y);dragged=true;}else if(tapped)select(tapped);if(!pointers.size)gesture=null;else gesture={view:{...view},points:[...pointers.values()],scale:svg.getScreenCTM()?.a||1};setTimeout(()=>dragged=false,0);};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
  svg.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='='){e.preventDefault();zoom(.72);}if(e.key==='-'){e.preventDefault();zoom(1.4);}if(e.key==='Home'){e.preventDefault();fit();}if(e.key.startsWith('Arrow')){e.preventDefault();const d=view.w*.1;view.x+=e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0;view.y+=e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0;applyView();}});
  new ResizeObserver(()=>{if(stage.clientWidth&&stage.clientHeight){const old=view&&{...view};fit();if(old){const h=old.w*home.h/home.w;view={...old,y:old.y+(old.h-h)/2,h};applyView();}}}).observe(stage);
- draw();listing();fit();const api={resize:()=>{if(!view)fit();},startNavigation,explore,nearby};explorerInstances.set(element,api);return api;
+ draw();listing();fit();const api={resize:()=>{if(!view)fit();},startNavigation,pickStart,explore,nearby};explorerInstances.set(element,api);return api;
 }
 

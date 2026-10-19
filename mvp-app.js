@@ -49,6 +49,11 @@ async function send(text){const q=String(text||'').trim();if(!q||busy)return;bus
       if(mapQuestion.type!=='answer'){showTab('map');const api=mountCampusMap($('#full-map'));if(mapQuestion.type==='nearby')api.nearby(mapQuestion);else api.explore({...mapQuestion,showList:!!mapQuestion.filter});}return;
     }
     const navigation=campusNavigationRequest(routeQuery,(lastAnswer?.placeIds||[]).map(id=>CAMPUS_PLACES.find(p=>p.id===id)).filter(Boolean));
+    if(navigation?.needsStart&&!navigation.starts.length&&navigation.places.length){
+      pendingRoute=null;
+      renderAnswer({sample:false,badge:'Campus directions',title:'Pin your starting point',placeIds:[],sections:[{body:`Opening the map. Tap where "${navigation.startText}" is to mark your starting point. This is your own saved pin, not an official college landmark. Choose the destination in the map panel.`}],links:[]});
+      showTab('map');mountCampusMap($('#full-map')).pickStart(navigation.startText,navigation.places);return;
+    }
     if(navigation?.needsStart){
       pendingRoute=navigation;
       renderAnswer({sample:false,badge:'Campus directions',title:'Which starting place do you mean?',placeIds:[],sections:[{body:navigation.starts.length?`There is more than one match for "${navigation.startText}". Choose your starting place.`:`I cannot identify "${navigation.startText}" in the campus map. Tell me the entrance name or a nearby building. I will keep your destination: ${navigation.destinationText}.`}],links:[],followups:[...navigation.starts.map(p=>`directions from ${p.name} to ${navigation.destinationText}`),`directions from my current location to ${navigation.destinationText}`]});return;

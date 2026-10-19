@@ -2,6 +2,9 @@ import { CAMPUS_PLACES } from './campus-landmarks.js';
 import { CAMPUS_GEOMETRY } from './campus-geometry.js';
 
 const navNormalize=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().replace(/\bcentre\b/g,'center');
+const pointName=s=>navNormalize(s).replace(/\bmian\b/g,'main').replace(/^(the )/,'');
+export function savedCampusStart(name){try{const p=JSON.parse(localStorage.getItem('persona-campus-start-pins')||'{}')[pointName(name)];return p&&withinCampusView(p)?{...p,custom:true}:null;}catch{return null;}}
+export function saveCampusStart(name,point){if(!withinCampusView(point))return false;try{const pins=JSON.parse(localStorage.getItem('persona-campus-start-pins')||'{}');pins[pointName(name)]={name:pointName(name),lat:point.lat,lng:point.lng};localStorage.setItem('persona-campus-start-pins',JSON.stringify(pins));return true;}catch{return false;}}
 const navAliases=[['jrc','Rosenfield Center'],['joe rosenfield center','Rosenfield Center'],['hssc','Humanities and Social Studies Center'],['gym','Bear Recreation and Athletic Center'],['sports center','Bear Recreation and Athletic Center'],['pool','Osgood Natatorium'],['bear','Bear Recreation and Athletic Center'],['dining hall','Rosenfield Center'],['marketplace','Rosenfield Center'],['spencer grill','Rosenfield Center'],['global cafe','Humanities and Social Studies Center'],['bucksbaum center for the arts','Bucksbaum Arts Center'],['mac field','MacEachron Field'],['admissions','Admission and Student Financial Services']];
 export function findCampusPlaces(question){
  const q=navNormalize(question).replace(/\b(libray|libary|libarary)\b/g,'library');if(!q)return [];
@@ -22,14 +25,15 @@ export function findCampusPlaces(question){
 export function campusNavigationRequest(question,previousPlaces=[]){
  const q=navNormalize(question);
  if(/\b(dont|don t|do not|never)\b/.test(q)||/\b(block|book|schedule|calendar|cancel)\b/.test(q))return null;
- const intent=/\b(where|directions?|navigate|navigation|locate|location of|take me|show me|how (do|can) i (get|go|reach)|how to (get|go|reach)|go to|walk to|route)\b/.test(q);
+ const intent=/\b(where|map me|directions?|navigate|navigation|locate|location of|take me|show me|how (do|can) i (get|go|reach)|how to (get|go|reach)|go to|walk to|route)\b/.test(q);
  const between=q.match(/\bbetween (.+?) and (.+)$/),reverse=q.match(/(?:how far is|how long (?:is the walk )?to|distance to) (.+?) from (.+)$/);
  const fromTo=q.match(/\bfrom (.+?) to (.+)$/)||(between?[null,between[1],between[2]]:reverse?[null,reverse[2],reverse[1]]:!intent?q.match(/^(.+?) to (.+)$/):null);
  const candidates=findCampusPlaces(fromTo?fromTo[2]:q);
  const direct=candidates.some(p=>q.split(' ').every(word=>navNormalize(p.name).split(' ').includes(word)))||navAliases.some(([a])=>a===q);
  if(!intent&&!direct&&!fromTo&&!/\b(how far|how long|walking time|walk time|distance|route)\b/.test(q))return null;
  const places=candidates.length?candidates:/\b(there|that place|it)\b/.test(q)?previousPlaces:[];
- const starts=fromTo?findCampusPlaces(fromTo[1]):[];
+ const saved=fromTo?savedCampusStart(fromTo[1]):null;
+ const starts=saved?[saved]:fromTo?findCampusPlaces(fromTo[1]):[];
  const current=fromTo&&/^(?:here|me|my (?:current )?location|current location)$/.test(fromTo[1]);
  return {places,start:starts.length===1?starts[0]:null,starts,startText:fromTo?.[1]||'',destinationText:fromTo?.[2]||'',needsStart:!!fromTo&&!current&&starts.length!==1};
 }

@@ -1,5 +1,7 @@
 # Campus explorer: sources, coverage, and maintenance
 
+User-defined starting pins: an unknown starting name with a known destination opens a map picker. Tap/click or use the map center after panning. The destination selector handles library ambiguity. Named coordinates persist only in browser localStorage (`persona-campus-start-pins`); they are user-selected, not official landmarks. Move pin edits them. A/B endpoints stay labeled in 2D/3D; routes fit above the directions panel. Browser location remains separate and is not persisted by this feature.
+
 Prepared 19 October 2026. The Map tab is a custom geographic SVG map, not an iframe or a copy of Concept3D's rendered map artwork. Chat's smaller inline maps still use Leaflet/OpenStreetMap tiles.
 
 ## What was compared
