@@ -1,5 +1,15 @@
 # Persona Campus - working status
 
+## Chat-to-map directions published - 2026-10-19
+
+Chat now resolves campus places/aliases, asks about ambiguous destinations, and opens the internal Map tab with directions. Named from/to requests skip GPS; other directions request browser location with timeout, accuracy checks, and a manual campus starting point fallback. Coordinates stay in memory. Routes follow the bundled permitted walking network; building connectors and walking times are approximate, not verified entrances or step-free routes. No off-campus route is invented.
+
+Map questions cover nearby parking/libraries/dining, accessibility records, restrooms, residences, sports, public art, sustainability, 2D/3D and whole-campus views. Nearby results use straight-line distance, then offer walking previews. Indoor rooms and current closures explicitly acknowledge missing/live information. Examples are in About and docs/MAP_QUESTIONS.md; architecture and refresh instructions are in docs/CAMPUS_MAP.md.
+
+Validation: 22 browser tests and 3 routing/question unit tests passed. Mobile directions and nearby panels visually reviewed; fixed route strokes so paths remain visible while zooming. Browser location tests use mocks; physical GPS is not verified. Expo HTML refreshed, no new APK. Local server PID 11256 serves port 3000.
+
+Production succeeded at https://grinnell-persona.surbhitparashar7.chatgpt.site . Version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_8d9337a301408191ba59c84f24b15aae; deployment appgdep_6ad60d29e9008191aabe0b43498bcd5a; Sites source commit 1e63379bd1c0f5c1fac4ccba05502e3db8a4f98a. Published static frontend includes campus-navigation.js; existing public audience unchanged.
+
 ## Geographic campus explorer - 2026-10-19
 
 Custom 2D/illustrative 3D SVG full map built in campus-explorer.js; mvp-map.js dispatches full-map here and preserves inline Leaflet. 290 public Grinnell location records from 36 visible categories, 274 campus-area/16 off-campus; OSM extract contains 2532 ways/426 neighborhood building footprints. New campus-landmarks.js and campus-geometry.js are static modules. Search, layers, detail cards/source links, geometry-based scene, touch pan/pinch, keyboard/zoom/reset; phone Places drawer. Heights explicitly illustrative; accessibility entries not guaranteed routes; advisory snapshot not live. Read docs/CAMPUS_MAP.md for sources, caveats and refresh scripts. 14 browser tests passed, then four map tests passed including pinch. Expo HTML refreshed, no APK. Local server restarted as PID 32228. Published successfully to the existing public URL. Version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_8a75d7e10cc48191a76e5ac4b32bcd8f; deployment appgdep_6ad5c21fea5c81918be75bcdbb01c489; Sites source commit 4380bd67b781daffc697cc5a5fda76c6ce10be14.

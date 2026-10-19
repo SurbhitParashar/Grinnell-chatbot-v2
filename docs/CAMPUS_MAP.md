@@ -20,7 +20,7 @@ Layers: academic/administrative buildings, residences, athletics, student/visito
 
 Building footprints, public roads, footpaths, service roads and recreation polygons come from an OpenStreetMap geographic extract. It contains 2,532 ways, including 426 building footprints in the surrounding area. These include neighboring town buildings, not exclusively college-owned property. The two datasets remain separate modules.
 
-The campus view has a bounded main-campus overview, search, clickable markers, scalable labels, pan, pinch, keyboard controls, zoom/reset, layer filters, a desktop place list, a phone Places drawer, and detail cards. Off-campus records are searchable and link to external directions rather than pretending this campus-scale scene covers remote sites. Google directions opens externally; it is not a computed or certified route in our app.
+The campus view has a bounded main-campus overview, search, clickable markers, scalable labels, pan, pinch, keyboard controls, zoom/reset, layer filters, a desktop place list, a phone Places drawer, and detail cards. Off-campus records are searchable and link to external directions rather than pretending this campus-scale scene covers remote sites. Directions now stay inside the app; see the chat navigation section below.
 
 ## 2D and 3D
 
@@ -39,8 +39,26 @@ The map is a dated snapshot, not a live facilities feed. Accessibility markers r
 
 To refresh, run `node scripts/fetch-campus-map.mjs`, then `python scripts/prepare-campus-map.py`. Review category changes, sources, and geographic coverage before publishing. Network failure stops refresh; do not publish partial data. Refresh and packaging are deliberately manual, not a background scraper.
 
-The deployed static site includes all geometry and location records, so the full campus map does not need live tiles or a map API key to render after its files load. Source links and external directions still need internet. No copied photographs, Concept3D tiles, or branded map artwork are bundled.
+The deployed static site includes all geometry and location records, so the full campus map does not need live tiles or a map API key to render after its files load. Source links need internet; location acquisition depends on browser/device services. No copied photographs, Concept3D tiles, or branded map artwork are bundled.
 
 ## Validation
 
 14 browser tests passed, then all four dedicated map tests passed after adding two-finger touch coverage: map search, 2D/3D switching, official links, address display, accessibility multi-point geometry, off-campus behavior, empty searches, pointer selection, zoom/keyboard controls, and existing chat/calendar/voice regressions. Phone and desktop screenshots reviewed. Expo HTML bundle updated; no new APK was built. Mobile gestures use Pointer Events; physical-device testing remains separate from browser emulation.
+
+
+## Chat-to-map navigation - 19 October 2026
+
+Location questions such as "where is Burling Library", "take me to JRC", and "directions from Noyce to Burling" now open the selected destination in the Map tab. Ambiguous names such as "the library" offer choices. Informational answers and calendar event cards can also include internal directions buttons.
+
+The browser requests location access only after a directions action. If permission is already granted, a recent usable position can be reused for up to one minute. No position is written to localStorage, sent to the app server, or submitted to a routing provider. Coordinates remain in tab memory. This is a current-position route preview, not continuous GPS tracking or spoken turn-by-turn navigation.
+
+Denied, unavailable, timed-out, inaccurate (>100 m), or outside-campus positions show a campus starting-place selector. A named starting place in chat avoids a GPS request. Switching destinations or choosing a manual start invalidates an outstanding location result.
+
+campus-navigation.js matches names/aliases and computes a shortest weighted path over connected OpenStreetMap ways in the bundled snapshot. Roads receive a higher weight than paths. Known private/no-access/customer-only ways are excluded unless explicit pedestrian access allows use. The data builder retains this derived walking-permission flag. Endpoint connectors can be up to 85 m and are dotted because building-centre markers are not surveyed entrances. The UI identifies the route as approximate; real closures, path conditions, step-free access, and building access remain unverified. Routes that cannot be connected are not invented. Estimates use 75 m/min walking speed.
+
+Five browser cases cover permitted/denied/inaccurate/far-away location, ambiguous names, a named starting place, and the internal Directions action. Unit checks verify alias matching, calendar/negation exclusions, connected allowed route edges, and off-campus refusal. Physical GPS testing remains pending.
+
+
+### Broader chat map questions
+
+campusMapQuestion handles map perspective changes, category searches, named-landmark and current-location proximity searches, construction advisories, accessibility requests, and indoor-routing limits. Nearby results are ranked by straight-line distance, labeled accordingly, and can open internal walking previews. Accessibility multi-point entries use the actual nearest point for the selected preview. See MAP_QUESTIONS.md for example coverage. About includes map question suggestions. Unknown/live conditions are not invented. Verification: 22 browser tests and 3 routing/question tests passed. Route strokes are scaled explicitly to remain visible in the SVG viewport.

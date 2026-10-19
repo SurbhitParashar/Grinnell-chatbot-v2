@@ -1,7 +1,7 @@
 import { mountCampusExplorer } from './campus-explorer.js';
 const campusMaps = new WeakMap();
 export function mountCampusMap(element) {
-  if(element.id==='full-map'){mountCampusExplorer(element);return;}
+  if(element.id==='full-map')return mountCampusExplorer(element);
   if(campusMaps.has(element)){requestAnimationFrame(()=>campusMaps.get(element).invalidateSize());return;}
   if(!window.L){element.textContent='Map could not load. Use the official campus map link above.';return;}
   const map=window.L.map(element,{scrollWheelZoom:false}).setView([41.7494,-92.7205],16);

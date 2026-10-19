@@ -41,7 +41,7 @@ for w in json.loads((cache/'osm.json').read_text(encoding='utf-8'))['elements']:
  t=w.get('tags',{});geo=w.get('geometry',[])
  if not geo:continue
  kind='building' if 'building' in t else 'green' if 'leisure' in t else 'path' if t.get('highway') in ['footway','path','steps','pedestrian','cycleway'] else 'road'
- ways.append({'id':w['id'],'kind':kind,'name':t.get('name',''),'type':t.get('highway',t.get('leisure','')),'points':[[round(p['lat'],7),round(p['lon'],7)] for p in geo]})
+ ways.append({'id':w['id'],'kind':kind,'name':t.get('name',''),'type':t.get('highway',t.get('leisure','')),'walkAllowed':('highway' in t and t.get('highway') not in ['motorway','motorway_link','trunk','trunk_link','construction','proposed'] and t.get('foot') not in ['no','private'] and (t.get('access') not in ['no','private','customers','delivery'] or t.get('foot') in ['yes','designated','permissive'])),'points':[[round(p['lat'],7),round(p['lon'],7)] for p in geo]})
 (ROOT/'campus-geometry.js').write_text('/* OpenStreetMap extract, ODbL 1.0. https://www.openstreetmap.org/copyright\n Geographic snapshot; coordinates rounded to 7 decimals. */\nexport const CAMPUS_GEOMETRY='+json.dumps(ways,separators=(',',':'))+';\n',encoding='utf-8')
 print(meta,'geometry',len(ways))
 

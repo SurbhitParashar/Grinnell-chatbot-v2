@@ -1,0 +1,27 @@
+import {test,expect} from '@playwright/test';
+async function ask(page,text){await page.getByLabel('Your question',{exact:true}).fill(text);await page.getByRole('button',{name:'Send message',exact:true}).click();}
+async function mockLocation(page,result){await page.addInitScript(result=>{Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){window.locationRequests=(window.locationRequests||0)+1;setTimeout(()=>result.error?fail({code:result.error}):ok({coords:{latitude:result.lat,longitude:result.lng,accuracy:result.accuracy||10}}),10);}}});},result);}
+test('chat opens in-app directions from permitted current location, with no external trip',async({page})=>{
+ await mockLocation(page,{lat:41.7487,lng:-92.7216});await page.goto('/');await ask(page,'where is Burling Library');await expect(page.locator('#map-view')).toBeVisible();await expect(page.locator('.explorer-route h3')).toHaveText('Burling Library');await expect(page.locator('.route-estimate')).toBeVisible();await expect(page.locator('.campus-route-line')).toHaveCount(1);await expect(page.locator('.campus-origin')).toHaveCount(1);expect(await page.evaluate(()=>window.locationRequests)).toBe(1);expect(page.url()).toContain('127.0.0.1');
+});
+test('denied location supports a campus starting point and produces route',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'take me to Noyce');await expect(page.locator('.route-status')).toContainText('not granted');await page.getByLabel('Starting campus place').selectOption({label:'Burling Library'});await expect(page.locator('.route-estimate')).toBeVisible();await expect(page.locator('.route-origin-name')).toContainText('Burling Library');await page.getByRole('button',{name:'3D',exact:true}).click();await expect(page.locator('.campus-route-line')).toHaveCount(1);
+});
+test('far-away location never draws a cross-country campus route',async({page})=>{
+ await mockLocation(page,{lat:28.6,lng:77.2});await page.goto('/');await ask(page,'where is Renfrow Hall');await expect(page.locator('.route-status')).toContainText('outside this campus map');await expect(page.locator('.campus-route-line')).toHaveCount(0);await expect(page.getByLabel('Starting campus place')).toBeVisible();
+});
+test('ambiguous library asks for destination and explicit starting place avoids GPS',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'where is the library');await expect(page.locator('#chat-view')).toBeVisible();await expect(page.locator('.answer-title')).toContainText('Which place');await expect(page.locator('.campus-chat-links button')).toHaveCount(2);expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
+ await ask(page,'directions from Noyce to Burling');await expect(page.locator('#map-view')).toBeVisible();await expect(page.locator('.route-origin-name')).toContainText('Noyce Science Center');expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);
+});
+test('inaccurate location asks for a manual start; map Directions stays in app',async({page})=>{
+ await mockLocation(page,{lat:41.7487,lng:-92.7216,accuracy:500});await page.goto('/');await page.getByRole('button',{name:'Map',exact:true}).click();await page.getByLabel('Search campus landmarks').fill('Burling');await page.locator('.explorer-place').filter({hasText:'Burling Library'}).first().click();await page.getByRole('button',{name:'Directions here',exact:true}).click();await expect(page.locator('.route-status')).toContainText('accuracy is too low');await expect(page.locator('.campus-route-line')).toHaveCount(0);
+});
+test('nearby parking from a named landmark opens a ranked in-app list without GPS',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'find parking near Burling Library');await expect(page.locator('.nearby-places button')).not.toHaveCount(0);await expect(page.locator('.route-status')).toContainText('Near Burling Library');expect(await page.evaluate(()=>window.locationRequests||0)).toBe(0);await page.locator('.nearby-places button').first().click();await expect(page.locator('.route-origin-name')).toContainText('Burling Library');
+});
+test('near me uses location; accessibility and 3D queries select map controls',async({page})=>{
+ await mockLocation(page,{lat:41.7487,lng:-92.7216});await page.goto('/');await ask(page,'where is the nearest library');await expect(page.locator('.nearby-places button')).not.toHaveCount(0);expect(await page.evaluate(()=>window.locationRequests)).toBe(1);
+ await page.getByRole('button',{name:'Chat',exact:true}).click();await ask(page,'show campus in 3D');await expect(page.getByRole('button',{name:'3D',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Chat',exact:true}).click();await ask(page,'show accessible entrances');await expect(page.getByRole('button',{name:'Accessibility',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByLabel('Search campus landmarks')).toHaveValue('entrance');
+});
