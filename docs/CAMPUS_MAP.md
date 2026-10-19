@@ -1,0 +1,46 @@
+# Campus explorer: sources, coverage, and maintenance
+
+Prepared 19 October 2026. The Map tab is a custom geographic SVG map, not an iframe or a copy of Concept3D's rendered map artwork. Chat's smaller inline maps still use Leaflet/OpenStreetMap tiles.
+
+## What was compared
+
+- Grinnell Maps and Directions: https://www.grinnell.edu/campus-life/grinnell/maps
+- The official interactive map linked there: https://map.concept3d.com/?id=1232
+- The college accessibility map: https://www.grinnell.edu/accessibility-map (the same map, with accessibility layers selected).
+- Visitor access guidance: https://www.grinnell.edu/about/leadership/offices-services/accessibility-disability/visitors
+- HSSC: https://www.grinnell.edu/spaces/humanities-social-studies-center
+- Renfrow Hall: https://www.grinnell.edu/campus-life/grinnell/renfrow
+- Older campus-plan, residence-plan, and tree-map search results were considered historical context. Their old building labels, planned construction, and tree inventories were not treated as current campus geometry. The current public map is the location authority for this version.
+
+## Coverage
+
+The public visible category tree yielded 36 categories and 290 unique location records (deduplicated by official marker ID). Of these, 274 are in the campus/neighborhood extent and 16 are off campus. These are map records, not 290 separate buildings: the set includes parking, entrances, restrooms, outdoor art, natural areas, services and advisories. An entrance record can contain many points; these individual points are preserved and rendered.
+
+Layers: academic/administrative buildings, residences, athletics, student/visitor services, outdoor spaces, art, parking, accessibility, restrooms and facilities, sustainability, and map advisories. The default Campus layer shows the main destinations; Everything and the individual layers expose the remaining records. The college's public names and coordinates are retained. Addresses and college-page links are extracted where the official entry supplies them. Descriptions are concise, independently written orientation notes for selected major landmarks, not copied source articles.
+
+Building footprints, public roads, footpaths, service roads and recreation polygons come from an OpenStreetMap geographic extract. It contains 2,532 ways, including 426 building footprints in the surrounding area. These include neighboring town buildings, not exclusively college-owned property. The two datasets remain separate modules.
+
+The campus view has a bounded main-campus overview, search, clickable markers, scalable labels, pan, pinch, keyboard controls, zoom/reset, layer filters, a desktop place list, a phone Places drawer, and detail cards. Off-campus records are searchable and link to external directions rather than pretending this campus-scale scene covers remote sites. Google directions opens externally; it is not a computed or certified route in our app.
+
+## 2D and 3D
+
+2D uses geographic coordinates in a local projection. The 3D button applies an angled projection and uniform illustrative extrusion to the mapped footprints. Heights, roof forms, facade details, building ownership styling, and construction completion are not surveyed. It is a 3D-style campus illustration, not a measured digital twin. This limitation is stated in the map and source-information panel.
+
+The map is a dated snapshot, not a live facilities feed. Accessibility markers reproduce college-listed locations; they do not guarantee an accessible route or currently open entrance. Construction entries are explicitly identified as snapshot advisories and link to the official entry for current status. No interior floor plans or room-level routing were collected.
+
+## Files and refresh
+
+- campus-explorer.js: map rendering and controls.
+- campus-landmarks.js: factual public location snapshot and per-record source links.
+- campus-geometry.js: OSM extract, distributed under ODbL 1.0. Attribution and a data-download link are visible in the map. License: https://www.openstreetmap.org/copyright
+- mvp-map.js: full-map explorer dispatch, existing inline Leaflet map.
+- scripts/fetch-campus-map.mjs: optional public snapshot refresh. Discovers the public web client's API parameter in memory, follows only visible/non-private/non-restricted categories, caches records locally. No account sign-in or secret is used or saved.
+- scripts/prepare-campus-map.py: converts research cache into the two frontend modules. Prepared output is tracked; raw cache under artifacts/map-research is ignored.
+
+To refresh, run `node scripts/fetch-campus-map.mjs`, then `python scripts/prepare-campus-map.py`. Review category changes, sources, and geographic coverage before publishing. Network failure stops refresh; do not publish partial data. Refresh and packaging are deliberately manual, not a background scraper.
+
+The deployed static site includes all geometry and location records, so the full campus map does not need live tiles or a map API key to render after its files load. Source links and external directions still need internet. No copied photographs, Concept3D tiles, or branded map artwork are bundled.
+
+## Validation
+
+14 browser tests passed, then all four dedicated map tests passed after adding two-finger touch coverage: map search, 2D/3D switching, official links, address display, accessibility multi-point geometry, off-campus behavior, empty searches, pointer selection, zoom/keyboard controls, and existing chat/calendar/voice regressions. Phone and desktop screenshots reviewed. Expo HTML bundle updated; no new APK was built. Mobile gestures use Pointer Events; physical-device testing remains separate from browser emulation.

@@ -9,7 +9,7 @@ import { Crawler } from './backend/crawler.js';
 import { answerQuestion, makeClient } from './backend/agent.js';
 
 
-const files=new Set(['index.html','styles.css','map.css','app.js','api-client.js','grinnell-questions.js','data.js','knowledge.js','campus-map.js','map-data.js','icon.svg','mvp-app.js','mvp.css','mvp-data.js','calendar-model.js','mvp-voice.js','mvp-people.js','mvp-map.js','daily-dos.js','node_modules/leaflet/dist/leaflet.js','node_modules/leaflet/dist/leaflet.css']);
+const files=new Set(['index.html','styles.css','map.css','app.js','api-client.js','grinnell-questions.js','data.js','knowledge.js','campus-map.js','map-data.js','icon.svg','mvp-app.js','mvp.css','mvp-data.js','calendar-model.js','mvp-voice.js','mvp-people.js','mvp-map.js','daily-dos.js','campus-explorer.js','campus-landmarks.js','campus-geometry.js','node_modules/leaflet/dist/leaflet.js','node_modules/leaflet/dist/leaflet.css']);
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml'};
 export function validConversation(body) {
   if(!body || typeof body.question!=='string' || !body.question.trim() || body.question.length>1000) return false;

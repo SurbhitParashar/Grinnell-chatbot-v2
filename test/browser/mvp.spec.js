@@ -9,7 +9,7 @@ test('blank Grinnell home has four tabs and a composer, with no onboarding',asyn
 test('prepared answers show details and official map without making an LLM request',async({page})=>{
   let apiCalls=0;await page.route('**/api/chat',route=>{apiCalls++;return route.abort();});await page.goto('/');await ask(page,'Where can I eat?');
   await expect(page.locator('.facts')).toContainText('1226 Park Street');await expect(page.locator('.inline-map .leaflet-container')).toBeVisible();await expect(page.locator('.answer-badge')).toContainText('Campus guide');expect(apiCalls).toBe(0);
-  await page.getByRole('button',{name:'Map',exact:true}).first().click();await expect(page.locator('#full-map.leaflet-container')).toBeVisible();
+  await page.getByRole('button',{name:'Map',exact:true}).first().click();await expect(page.locator('#full-map .campus-scene')).toBeVisible();
 });
 test('chat books an event, persists it across reload, with no Google Calendar requests',async({page})=>{
   await page.goto('/');await ask(page,'Block my calendar for study tomorrow at 6 pm for 45 minutes');await expect(page.locator('.assistant-message')).toContainText('Time blocked');await expect(page.locator('.facts')).toContainText('18:00–18:45');

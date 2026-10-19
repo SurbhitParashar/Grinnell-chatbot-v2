@@ -1,5 +1,30 @@
 # Persona Campus - working status
 
+## Geographic campus explorer - 2026-10-19
+
+Custom 2D/illustrative 3D SVG full map built in campus-explorer.js; mvp-map.js dispatches full-map here and preserves inline Leaflet. 290 public Grinnell location records from 36 visible categories, 274 campus-area/16 off-campus; OSM extract contains 2532 ways/426 neighborhood building footprints. New campus-landmarks.js and campus-geometry.js are static modules. Search, layers, detail cards/source links, geometry-based scene, touch pan/pinch, keyboard/zoom/reset; phone Places drawer. Heights explicitly illustrative; accessibility entries not guaranteed routes; advisory snapshot not live. Read docs/CAMPUS_MAP.md for sources, caveats and refresh scripts. 14 browser tests passed, then four map tests passed including pinch. Expo HTML refreshed, no APK. Local server restarted as PID 32228. Published successfully to the existing public URL. Version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_8a75d7e10cc48191a76e5ac4b32bcd8f; deployment appgdep_6ad5c21fea5c81918be75bcdbb01c489; Sites source commit 4380bd67b781daffc697cc5a5fda76c6ce10be14.
+
+
+## Shared logo/header published - 2026-10-18
+
+Red college symbol recreated as SVG from user reference, inline in index header and icon.svg favicon. Shared full-width 40px header, 28x22 logo and consistent navigation spacing for all four tabs, replacing calendar-only size override. Verified all four at widths 375 and 1440; mobile HTML refreshed. Production version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_fd229c4069fc8191b7fc0f13426430dc, deployment appgdep_6ad4d3623d4c81919f53e844603ab7cc succeeded, source 2ca70213b52c96e59e91af6b284e850095c52d20.
+
+
+## Compact calendar published - 2026-10-18
+
+Calendar-only app header/nav compressed; removed slogan, metadata row and footer; smaller month/control/date header. Calendar viewport measured 75% at 375x667, 80% at 390x844, 81% at 1440x900. Day switching and Add event dialog checked in browser. Mobile bundle refreshed. Production version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_e82a017ecfe08191b6e5cc2c93d0b276; deployment appgdep_6ad4d215129881918bb5dc81d2f06725 succeeded; source ac1dcef3ad4d3561a3d913a44a582a9af25341ac. Public URL unchanged.
+
+
+## Production update - 2026-10-18
+
+Published the single-card Daily Do's flow with user authorization. Existing public URL unchanged: https://grinnell-persona.surbhitparashar7.chatgpt.site . Version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_c5d8519b13a48191a0cd05a6662cea44; deployment appgdep_6ad4be946b5c8191a261392a3954a392 succeeded. Sites source commit a37bbec8bbc75837314b5a2decd3c36071246f86. Six local browser tests passed. Public frontend now includes daily-dos.js and four tabs; replies remain browser-local, accounts unconnected. This supersedes prior local-only deployment notes.
+
+
+## Single-card Daily Do's - 2026-10-18
+
+Local UI replaced with one rectangular card, source/sender/summary and editable reply. Phone touch swipes, desktop arrow buttons, focused-card keyboard arrows. Right replies/completes/marks notices read; left keeps unread and skips for this session. Review skipped items at queue end. Removed filters, bulk/auto-reply, list, add-task UI. Generate more retained. Notice read no longer creates tasks. Real account integrations remain unconnected; local-only disclosure retained. docs/DAILY_DOS.md is current. No deployment.
+
+
 ## Mixed Daily Do's generator - 2026-10-18
 
 Local Generate more now adds 2 emails with editable suggested replies, 2 university-style alerts, and 1 task per batch. Content rotates among advising, careers, CS, student affairs, library, residence life, registrar and ITS topics. Auto-reply applies to generated emails when enabled. UI remains a compact list; public site unchanged. This was implemented in commit 8009a9d; continued this session with startup and verification. Bulk browser test polling now allows 15 seconds for four sequential animated actions on slower machines.
