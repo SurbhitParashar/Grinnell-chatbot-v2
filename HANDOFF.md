@@ -1,5 +1,13 @@
 # Persona Campus - working status
 
+## Daily Do's chat completed - checkpoint 2026-10-22
+
+Daily Do's is connected to chat through dailyChatAnswer in daily-dos.js. Answers read the current workspace items, statuses, edited drafts and recorded replies. Covers pending tasks, unread emails/messages, notices, urgent items, sender/subject details, suggested replies and completed items. Follow-up context supports more details and what should I reply. Open-item buttons select the corresponding card, including skipped cards. Queries never mutate state or send externally. Gmail/Outlook/Slack remain unconnected. Examples are under About and docs/DAILY_DOS.md.
+
+Validation from the implementation turn: one focused unit test and all seven Daily Do's browser tests passed, including chat-to-card opening, draft edits reflected in chat, and completion reflected in unread counts. Mobile bundle refreshed, no new APK. On resumption, local frontend hashes match the published Sites source exactly; only checkpoint documentation and root Git commit remained.
+
+Published successfully on 19 October: version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_bf5f66b01074819190a0b3fa64da6e87; deployment appgdep_6ad641bcf8548191b84c4bd1627530c4; Sites source 62735f633e8ac1fa01f3ac634b24bf689399335c. URL: https://grinnell-persona.surbhitparashar7.chatgpt.site . No additional deployment needed for this checkpoint.
+
 ## Saved starting pins and A/B route markers - 2026-10-19
 
 Unknown starting names such as main gate now open a map picker when the destination resolves. Choose among destinations in the panel, tap the map or use its center after panning. The point is user-selected, not an official entrance. Its name/coordinates persist on this device in persona-campus-start-pins; repeated from/to requests reuse it. Main/mian gate spelling normalized. Move pin allows repositioning; browser GPS is still not saved. Map displays labeled A/B markers and fits routes above the panel in 2D/3D. Known-place routing and ambiguous known starts remain supported.

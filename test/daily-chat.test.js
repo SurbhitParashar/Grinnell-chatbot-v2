@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dailySeed,dailyChatAnswer} from '../daily-dos.js';
+test('daily chat reads current items, drafts and completion without modifying state',()=>{
+ const state=dailySeed(),before=JSON.stringify(state);
+ assert.equal(dailyChatAnswer(state,"What are my daily do's?").dailyContext.length,5);
+ assert.equal(dailyChatAnswer(state,'Show unread emails').dailyContext.length,3);
+ assert.equal(dailyChatAnswer(state,'What are my pending tasks?').dailyContext.length,1);
+ assert.equal(dailyChatAnswer(state,'Any university notices?').dailyContext.length,1);
+ const music=dailyChatAnswer(state,'What did music club say?');assert.equal(music.dailyContext.length,1);
+ assert.ok(dailyChatAnswer(state,'What should I reply?',music.dailyContext).sections.some(s=>s.heading==='Suggested reply'));
+ assert.equal(JSON.stringify(state),before);
+ state.items[3].reply='My updated draft';assert.ok(dailyChatAnswer(state,'Suggested reply to music club').sections.some(s=>s.body==='My updated draft'));
+ state.items[3].status='done';state.items[3].read=true;state.items[3].sentReply='Recorded locally';
+ assert.equal(dailyChatAnswer(state,'Show unread emails').dailyContext.length,2);
+ assert.ok(dailyChatAnswer(state,'What have I completed?').dailyContext.includes(state.items[3].id));
+ assert.equal(dailyChatAnswer(state,'Map me from Noyce to Burling',music.dailyContext),null);
+ assert.equal(dailyChatAnswer(state,'What is the dean email address?'),null);
+ assert.equal(dailyChatAnswer(state,'Any tasks tomorrow?').dailyContext.length,0);
+});

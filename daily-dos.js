@@ -1,7 +1,38 @@
-import { campusDay } from './calendar-model.js';
+import { campusDay, shiftDay } from './calendar-model.js';
 
 const DAILY_KEY='persona-daily-dos-v1';
 const clean=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function dailyChatAnswer(state,question,previousIds=[]){
+  const norm=s=>String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const q=norm(question).replace(/\bmails?\b/g,'emails'),day=campusDay(),items=state.items;
+  const explicit=/\b(daily dos?|daily to dos?|to do|todos?|tasks?|inbox|emails?|messages?|notifications?|notices?|alerts?|anything urgent|suggested repl(?:y|ies)|unread|what (?:should|do) i (?:do|have to do) today|what(?:s| is) (?:left|pending)|what have i (?:done|completed))\b/.test(q);
+  const follow=previousIds.length&&/^(?:(?:show|give|tell) (?:me )?)?(?:more|details|more details|suggested reply|reply|what should i reply(?: to (?:it|that))?|what about (?:it|that|those|them)|is (?:it|that) urgent|are (?:those|they) done)(?: please)?$/.test(q);
+  const terms=q.split(' ').filter(t=>t.length>2&&!['what','does','did','say','said','tell','about','from','with','have','show','this','that','reply','email','message','the','for','and','please','suggested','details','more','read','task','tasks','today'].includes(t));
+  const scored=items.map(i=>({i,score:terms.filter(t=>norm(i.subject+' '+i.sender).split(' ').includes(t)).length}));
+  const best=Math.max(0,...scored.map(x=>x.score));
+  const named=(best>=2||best>0&&/\b(say|said|reply|from|about)\b/.test(q))?scored.filter(x=>x.score===best).map(x=>x.i):[];
+  if(!/daily dos?/.test(q)&&/\b(email address|contact|password|set up email|access email)\b/.test(q))return null;
+  if(!explicit&&!follow&&!(named.length&&/\b(say|said|reply|sent|remind)\b/.test(q)))return null;
+  const base={sample:false,badge:"Daily Do's",placeIds:[],links:[],dailyItemIds:[],dailyContext:[],followups:['What are my pending tasks?','Show unread emails','Any university notices?']};
+  if(/\b(connect|connected|gmail|outlook|slack|sync)\b/.test(q)&&!named.length)return {...base,title:'Your Daily Do\'s workspace',sections:[{body:'Chat reads the items stored in this app. Gmail, Outlook, and Slack are not connected; replies are recorded locally and are not delivered externally.'}]};
+  let matches=named.length?named:follow?items.filter(i=>previousIds.includes(i.id)):items.filter(i=>i.date<=day);
+  if(!named.length){if(/\btomorrow\b/.test(q))matches=items.filter(i=>i.date===shiftDay(day,1));else if(/\b(next week|future)\b/.test(q))matches=items.filter(i=>i.date>day);}
+  const completed=/\b(done|completed|handled|replied|sent replies)\b/.test(q),unread=/\b(unread)\b/.test(q);
+  if(completed)matches=matches.filter(i=>i.status==='done');else if(!named.length&&!follow&&!/\b(all|everything|history)\b/.test(q))matches=matches.filter(i=>i.status==='pending');
+  if(unread)matches=matches.filter(i=>i.kind!=='task'&&!i.read);
+  if(/\b(tasks?|to do list|todo list)\b/.test(q))matches=matches.filter(i=>i.kind==='task');
+  if(/\b(emails?|messages?|inbox)\b/.test(q))matches=matches.filter(i=>i.kind==='email'||i.kind==='message');
+  if(/\b(notices?|alerts?|notifications?|university updates)\b/.test(q))matches=matches.filter(i=>i.kind==='notification');
+  if(/\b(urgent|important|priority)\b/.test(q))matches=matches.filter(i=>i.priority==='high');
+  if(/\b(overdue|yesterday)\b/.test(q))matches=matches.filter(i=>i.date<day);
+  if(!matches.length)return {...base,title:'No matching Daily Do\'s items',sections:[{body:'There are no matching items in your current workspace. Ask for all Daily Do\'s items or add more in the Daily Do\'s tab.'}]};
+  const shown=matches.slice(0,20),reply=/\b(reply|replies|respond|response|draft)\b/.test(q),action=/\b(send|complete|mark|delete|ignore|dismiss|handle)\b/.test(q);
+  const sections=[{body:`${matches.length} matching ${matches.length===1?'item':'items'} in your workspace.${matches.length>20?' Showing the first 20.':''}${action?' Open the item below to review and take action. No item was changed by this question.':''}`}];
+  if(shown.length===1||named.length||reply){for(const i of shown){sections.push({heading:i.subject,body:i.body,facts:[['From',i.sender],['Date',i.date],['Status',i.status==='done'?'Handled':i.read?'Pending':'Pending / unread'],...(i.startTime?[['Time',`${i.startTime} - ${i.endTime} (Grinnell time)`]]:[]),...(i.location?[['Location',i.location]]:[])]});if(i.sentReply)sections.push({heading:'Recorded reply',body:i.sentReply});else if(i.reply)sections.push({heading:'Suggested reply',body:i.reply});}}
+  else sections.push({table:{columns:['Item','From','Type','Date','Status'],rows:shown.map(i=>[i.subject,i.sender,i.kind,i.date,i.status==='done'?'Handled':i.kind==='task'?'Pending':i.read?'Read / pending':'Unread'])}});
+  if(reply)sections.push({body:'Replies can be reviewed and edited in Daily Do\'s. They are recorded in this app; no external account is connected.'});
+  return {...base,title:shown.length===1?shown[0].subject:'Your Daily Do\'s',sections,dailyItems:shown.filter(i=>i.status==='pending').map(i=>({id:i.id,subject:i.subject})),dailyItemIds:shown.filter(i=>i.status==='pending').map(i=>i.id),dailyContext:shown.map(i=>i.id)};
+}
 export function dailySeed(day=campusDay()) {
   return {version:1,autoReply:false,items:[
     {id:'adviser-'+day,date:day,kind:'email',sender:'Academic adviser',subject:'Confirm our afternoon check-in',body:'Can you join a check-in today from 3:30 to 4:00 pm? Bring your course questions. We will meet at the advising office.',time:'09:15',priority:'high',action:'reply-book',startTime:'15:30',endTime:'16:00',location:'Advising office',reply:'Thank you for the invitation. I can join the check-in from 3:30 to 4:00 pm and will bring my course questions.',status:'pending'},
@@ -117,5 +148,5 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
     }
 
   });
-  return {render};
+  return {render,answer:(q,ids=[])=>dailyChatAnswer(state,q,ids),openItem(id){const item=state.items.find(i=>i.id===id);if(item){skipped.delete(id);selected=id;}render();}};
 }
