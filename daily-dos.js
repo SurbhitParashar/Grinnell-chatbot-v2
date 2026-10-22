@@ -42,7 +42,7 @@ export function dailySeed(day=campusDay()) {
     {id:'reading-'+day,date:day,kind:'task',sender:'Your planner',subject:'Read before your next class',body:'Spend 25 minutes on your assigned reading and note one question to discuss.',time:'Today',priority:'normal',action:'complete',status:'pending'}
   ],activity:[]};
 }
-export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
+export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast,getReminders=()=>[],completeReminder=()=>false}) {
   const root=document.querySelector('#daily-view');
   let state=dailySeed(),selected=null,working=new Set(),steps=new Map(),skipped=new Set();
   try{const saved=JSON.parse(localStorage.getItem(DAILY_KEY));if(saved?.version===1&&Array.isArray(saved.items)&&Array.isArray(saved.activity))state=saved;}catch{/* Fresh workspace. */}
@@ -52,7 +52,7 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
   const outstanding=i=>due(i)&&i.status==='pending';
   const replyable=i=>i.kind==='email'||i.kind==='message';
   function render(){
-    const queue=state.items.filter(i=>outstanding(i)&&!skipped.has(i.id));
+    const queue=[...state.items,...getReminders()].filter(i=>outstanding(i)&&!skipped.has(i.id));
     const i=queue.find(i=>i.id===selected)||queue[0];selected=i?.id||null;
     const busy=working.size>0;
     root.innerHTML=`<div class="daily-deck-head"><h1>Daily Do's</h1><span>${queue.length} left</span></div>
@@ -68,7 +68,7 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
       `<div class="daily-deck-empty"><h2>All caught up.</h2>${skipped.size?'<button class="subtle-button" data-daily="review">Review skipped items</button>':''}</div>`}
       <div class="daily-simple-footer"><button class="subtle-button" data-daily="generate" ${busy?'disabled':''}>&#8635; Generate more</button><details class="daily-info"><summary aria-label="Workspace information">i</summary><p>Local workspace. No Gmail, Outlook, or Slack account is connected. Replies are recorded here, not delivered externally.</p></details></div>`;
   }
-  function skip(){if(working.size||!selected)return;if(!commit(n=>{n.items.find(i=>i.id===selected).read=false;}))return;skipped.add(selected);selected=null;render();}
+  function skip(){if(working.size||!selected)return;if(!getReminders().some(i=>i.id===selected)&&!commit(n=>{n.items.find(i=>i.id===selected).read=false;}))return;skipped.add(selected);selected=null;render();}
   // Touch gestures belong to the card, never to its editable reply.
   let gesture=null;
   root.addEventListener('pointerdown',e=>{
@@ -95,7 +95,8 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
     if(e.key==='ArrowRight'&&selected){e.preventDefault();void handle(selected);}
   });
   async function handle(id){
-    const item=state.items.find(i=>i.id===id);if(!item||item.status==='done'||working.has(id))return;
+    const item=[...state.items,...getReminders()].find(i=>i.id===id);if(!item||item.status==='done'||working.has(id))return;
+    if(item.journeyId){if(completeReminder(item.journeyId)){toast('Reminder marked done.');render();}return;}
     const draft=(selected===id?root.querySelector('#daily-reply')?.value:undefined)??item.reply;
     if(replyable(item)&&!String(draft||'').trim()){toast('Write a reply before handling this message.');return;}
     // Capture edits before asynchronous rendering so switching items cannot change a sent reply.
@@ -148,5 +149,5 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
     }
 
   });
-  return {render,snapshot:()=>structuredClone(state.items),answer:(q,ids=[])=>dailyChatAnswer(state,q,ids),openItem(id){const item=state.items.find(i=>i.id===id);if(item){skipped.delete(id);selected=id;}render();}};
+  return {render,snapshot:()=>structuredClone([...state.items,...getReminders()]),answer:(q,ids=[])=>dailyChatAnswer({...state,items:[...state.items,...getReminders()]},q,ids),openItem(id){const item=[...state.items,...getReminders()].find(i=>i.id===id);if(item){skipped.delete(id);selected=id;}render();}};
 }

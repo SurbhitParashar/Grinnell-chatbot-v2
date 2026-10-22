@@ -1,5 +1,15 @@
 # Persona Campus - working status
 
+## Student Journey published - 2026-10-22
+
+Version 11 adds Journey: major/year/interests/goals profile, HIP experiences (High-Impact Practice, confirmed by user), private notes, selected faculty briefing with editable text download, hackathon and manually logged LeetCode progress, bookmarks, due reminders linked to Daily Do's and optional calendar blocks, manual P-card balance. Read docs/STUDENT_JOURNEY.md for user instructions and architecture.
+
+Data is browser-local under persona-student-journey-v1. No cross-device account or external Teams/iMessage/LeetCode/card connections. No background push. AI profile use defaults off; opt-in sends profile and at most three selected experiences. Direct Journey answers and paired user turns are excluded from subsequent provider history, including previous-answer context. Briefs do not impersonate faculty or verify achievements. Due reminder card selection and completion work through chat.
+
+Validation: 88 unit tests passed, then 4 affected unit tests passed after privacy refinements. Seven distinct relevant browser cases passed across focused runs (3 Journey, 3 agent-chat, 1 Daily chat); final rerun of Journey and agent-chat: 6/6. Mobile Journey screenshot reviewed and horizontal overflow checked. Worker build and syntax passed. No new APK or Expo binary produced; bundler source includes the module for the next mobile bundle.
+
+Published successfully: version appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_448c637520788191990bd2051a5268fc; deployment appgdep_6ad9fb4da4908191a29cf9be9d1c20b0; source 058cb9a09c0c9a17b52fea9c887f25f430ac6304. Existing public URL unchanged. Future work: authenticated storage, authorized integrations and actual notifications; no incomplete requested local Journey feature remains. No local dev server left running.
+
 ## Contextual AI and action suggestions published - 2026-10-22
 
 The active UI now uses Groq openai/gpt-oss-120b for flexible questions through /api/persona. This is the lightweight backend/persona-api.js endpoint, separate from the legacy crawling/research agent. Model and caps are fixed there. Existing Groq key reused and stored as a secret in Sites runtime (revision 1); no OpenAI calls or paid-provider fallback. Never print secrets. Hosted Worker accepts CUSTOMER_GROQ_API_KEY or GROQ_API_KEY bindings.

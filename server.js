@@ -24,7 +24,7 @@ async function bodyFor(req) {
   try{return JSON.parse(Buffer.concat(parts).toString());}catch{throw Object.assign(new Error('Invalid JSON.'),{status:400});}
 }
 export function createApp({store=new SourceStore(),crawler=new Crawler(store),client=makeClient(),answer=answerQuestion,apiToken=config.apiToken}={}) {
-  files.add('agent-chat.js');
+  files.add('agent-chat.js');files.add('student-journey.js');
   const rates=new Map();let active=0;
 
   const server=http.createServer(async(req,res)=>{

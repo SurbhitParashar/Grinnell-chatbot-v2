@@ -3,7 +3,7 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..'),site=resolve(root,'sites/grinnell-persona');
-const files=['index.html','icon.svg','mvp-app.js','mvp.css','mvp-data.js','mvp-people.js','mvp-map.js','mvp-voice.js','calendar-model.js','daily-dos.js','campus-explorer.js','campus-landmarks.js','campus-geometry.js','campus-navigation.js','agent-chat.js'];
+const files=['index.html','icon.svg','mvp-app.js','mvp.css','mvp-data.js','mvp-people.js','mvp-map.js','mvp-voice.js','calendar-model.js','daily-dos.js','campus-explorer.js','campus-landmarks.js','campus-geometry.js','campus-navigation.js','agent-chat.js','student-journey.js'];
 const assets={};
 for(const file of files){let value=await readFile(resolve(root,file),'utf8');if(file==='index.html')value=value.replaceAll('/node_modules/leaflet/dist/','/vendor/');assets['/'+file]=value;}
 for(const file of ['leaflet.js','leaflet.css'])assets['/vendor/'+file]=await readFile(resolve(root,'node_modules/leaflet/dist',file),'utf8');
