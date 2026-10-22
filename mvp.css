@@ -32,3 +32,5 @@
 .nearby-places{display:grid;margin:10px 0}.nearby-places button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border-bottom:1px solid #dce2d4;padding:9px 0;color:#344e5c;font-size:12px;line-height:1.4}.nearby-places button small{white-space:nowrap;color:#4d819e}
 
 .explorer-route.picking-start{max-height:34%;padding:12px}.pin-destination{display:flex;align-items:center;gap:8px;font-size:12px}.pin-destination select{min-width:0;flex:1;background:#f2f4ed;color:#354132;border:1px solid #cbd2c5;border-radius:6px;padding:7px;font-size:12px}.explorer-route button[data-location="center"],.explorer-route button[data-location="repin"]{font-size:12px;background:#2c719f;color:white;padding:7px 10px;border-radius:6px;margin-top:8px}.picking-start>button[data-location="clear"]{float:right;font-size:11px}.campus-destination{pointer-events:none}
+
+.agent-action-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.agent-action-list:empty{display:none}.agent-action-list button{border-color:#7a67b1;color:#e8dcff}#new-chat{font-size:12px;color:#b7b2c3;padding:6px 8px}

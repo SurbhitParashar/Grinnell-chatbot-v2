@@ -148,5 +148,5 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast}) {
     }
 
   });
-  return {render,answer:(q,ids=[])=>dailyChatAnswer(state,q,ids),openItem(id){const item=state.items.find(i=>i.id===id);if(item){skipped.delete(id);selected=id;}render();}};
+  return {render,snapshot:()=>structuredClone(state.items),answer:(q,ids=[])=>dailyChatAnswer(state,q,ids),openItem(id){const item=state.items.find(i=>i.id===id);if(item){skipped.delete(id);selected=id;}render();}};
 }

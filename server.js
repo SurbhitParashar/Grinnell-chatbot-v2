@@ -7,6 +7,7 @@ import { config, ROOT } from './backend/config.js';
 import { SourceStore } from './backend/store.js';
 import { Crawler } from './backend/crawler.js';
 import { answerQuestion, makeClient } from './backend/agent.js';
+import { personaEndpoint } from './backend/persona-api.js';
 
 
 const files=new Set(['index.html','styles.css','map.css','app.js','api-client.js','grinnell-questions.js','data.js','knowledge.js','campus-map.js','map-data.js','icon.svg','mvp-app.js','mvp.css','mvp-data.js','calendar-model.js','mvp-voice.js','mvp-people.js','mvp-map.js','daily-dos.js','campus-explorer.js','campus-navigation.js','campus-landmarks.js','campus-geometry.js','node_modules/leaflet/dist/leaflet.js','node_modules/leaflet/dist/leaflet.css']);
@@ -23,6 +24,7 @@ async function bodyFor(req) {
   try{return JSON.parse(Buffer.concat(parts).toString());}catch{throw Object.assign(new Error('Invalid JSON.'),{status:400});}
 }
 export function createApp({store=new SourceStore(),crawler=new Crawler(store),client=makeClient(),answer=answerQuestion,apiToken=config.apiToken}={}) {
+  files.add('agent-chat.js');
   const rates=new Map();let active=0;
 
   const server=http.createServer(async(req,res)=>{
@@ -42,6 +44,11 @@ export function createApp({store=new SourceStore(),crawler=new Crawler(store),cl
       let rate=rates.get(addr);if(!rate||now-rate.start>60000){rate={start:now,count:0};rates.set(addr,rate);}
       if(++rate.count>20){res.setHeader('Retry-After','60');json(429,{error:'Too many questions. Please wait a minute.'});return;}
       if(apiToken&&!equalSecret(req.headers.authorization?.replace(/^Bearer /,''),apiToken)){json(401,{error:'Enter the assistant access code in Connection settings.'});return;}
+      if(pathname==='/api/persona'&&req.method==='POST'){
+        let input;try{input=await bodyFor(req);}catch(e){json(e.status||400,{error:e.message});return;}
+        const response=await personaEndpoint(new Request(`http://${req.headers.host}/api/persona`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}),{GROQ_API_KEY:process.env.GROQ_API_KEY});
+        res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(await response.text());return;
+      }
       if(pathname!=='/api/chat'||req.method!=='POST'){json(404,{error:'Not found.'});return;}
       if(!String(req.headers['content-type']).includes('application/json')){json(415,{error:'Use JSON requests.'});return;}
       if(active>=3){json(429,{error:'Persona is busy. Please retry in a moment.'});return;}
