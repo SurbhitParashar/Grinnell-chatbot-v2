@@ -1,5 +1,9 @@
 # Persona Campus - working status
 
+## Visual Journey published - 2026-10-29
+
+Journey is now a compact visual story: profile identity, four progress counters, one next-step card, a chronological milestone rail, horizontal date and saved-resource cards, and a small P-card tile. Existing forms, faculty brief download, privacy controls, reminders, chat integration and local storage remain intact. Mobile browser tests passed for persistence, calendar/Daily Do's, and AI opt-in privacy; focused Journey unit tests passed. Sites version 14, source d72db192e4a77ca008252f111b80a5d8b2770172, deployment appgdep_6ae34aaf4b3481918ad36fa7df3a06e7.
+
 ## Chat and map improvements - 2026-10-29
 
 Short-query synonyms, contextual follow-up retrieval and a compact topic guide improve sparse chat requests without another LLM call. Answers get a relevant selected action or a local reminder CTA. Map endpoints can be changed while preserving origin; route graph subdivides existing allowed segments at 15m to avoid missing nearby long road segments. No invented connecting roads. View updates coalesce with requestAnimationFrame, labels defer during dragging, wheel zoom anchors at pointer. Seven unit tests and thirteen browser cases passed. Sites version 13 source: 85912b380a2aaa2cf816fee31ab3c3d42fa9d7ff. No new APK built.
