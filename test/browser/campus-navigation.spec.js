@@ -1,4 +1,12 @@
 import {test,expect} from '@playwright/test';
+test('changing B preserves A and redraws a visible walking route',async({page})=>{
+ await mockLocation(page,{error:1});await page.goto('/');await ask(page,'Noyce to Burling');
+ await expect(page.locator('.campus-route-line')).toHaveCount(1);
+ await page.getByLabel('Route destination',{exact:true}).selectOption({label:'Rosenfield Center'});
+ await expect(page.locator('.campus-origin')).toContainText('Noyce');await expect(page.locator('.campus-destination')).toContainText('Rosenfield');
+ await expect(page.locator('.campus-route-line')).toHaveAttribute('d',/L/);
+ const before=await page.locator('.campus-scene').getAttribute('viewBox');await page.getByLabel('Zoom in',{exact:true}).click();await expect(page.locator('.campus-scene')).not.toHaveAttribute('viewBox',before);
+});
 async function ask(page,text){await page.getByLabel('Your question',{exact:true}).fill(text);await page.getByRole('button',{name:'Send message',exact:true}).click();}
 test('unknown entrance opens map pinning, labels both endpoints, and reuses saved pin',async({page})=>{
  await mockLocation(page,{error:1});await page.goto('/');await ask(page,'map me from mian gate to libray');

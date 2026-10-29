@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {agentContext,createChatMemory,agentFallback} from '../agent-chat.js';
 import {personaEndpoint,validPersonaInput,sanitizePersonaReply} from '../backend/persona-api.js';
+test('short casual requests retrieve useful evidence within the existing request budget',()=>{
+ for(const q of ['broke','lunch','wifi','internships','scholarship']){const c=agentContext(q);assert.ok(c.chosen.length,q);assert.ok(validPersonaInput(c.input),q);}
+ const unknown=agentContext('Need a hand figuring things out');assert.ok(unknown.input.evidence.topicGuide.length);assert.ok(validPersonaInput(unknown.input));
+});
 test('conversation persists and compact retrieval covers paraphrases without full campus data',()=>{
  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
  const memory=createChatMemory(storage);memory.add('user','I am vegetarian and prefer quiet places');memory.add('assistant','Try a calm meal',{title:'Meal',sections:[]});memory.add('user','Where could I grab a bite?');

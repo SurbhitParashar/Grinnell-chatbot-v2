@@ -9,8 +9,9 @@ test('place matching favors the destination over facility markers and understand
 });
 test('computed path uses only permitted connected ways and refuses remote coordinates',()=>{
  const a=findCampusPlaces('Noyce')[0],b=findCampusPlaces('Burling')[0],r=campusWalkingRoute(a,b);assert.ok(!r.error);assert.ok(r.meters>100);assert.ok(r.connectors.every(d=>d<=85));
- const edges=new Set();for(const w of CAMPUS_GEOMETRY.filter(w=>w.walkAllowed))for(let i=1;i<w.points.length;i++){edges.add(JSON.stringify([w.points[i-1],w.points[i]]));edges.add(JSON.stringify([w.points[i],w.points[i-1]]));}
- for(let i=1;i<r.points.length;i++)assert.ok(edges.has(JSON.stringify([r.points[i-1],r.points[i]])));
+ const segments=[];for(const w of CAMPUS_GEOMETRY.filter(w=>w.walkAllowed))for(let i=1;i<w.points.length;i++)segments.push([w.points[i-1],w.points[i]]);
+ const onSegment=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy,t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length;return t>=-1e-7&&t<=1+1e-7&&Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)<1e-9;};
+ for(let i=1;i<r.points.length;i++)assert.ok(segments.some(([a,b])=>onSegment(r.points[i-1],a,b)&&onSegment(r.points[i],a,b)),'Route segment must stay on an allowed mapped way');
  assert.ok(campusWalkingRoute({lat:0,lng:0},b).error);assert.ok(campusWalkingRoute(b,b).arrived);
 });
 test('point-to-point directions preserve unresolved endpoints and accept common library typos',()=>{

@@ -1,5 +1,10 @@
 # Persona Campus - working status
 
+## Chat and map improvements - 2026-10-29
+
+Short-query synonyms, contextual follow-up retrieval and a compact topic guide improve sparse chat requests without another LLM call. Answers get a relevant selected action or a local reminder CTA. Map endpoints can be changed while preserving origin; route graph subdivides existing allowed segments at 15m to avoid missing nearby long road segments. No invented connecting roads. View updates coalesce with requestAnimationFrame, labels defer during dragging, wheel zoom anchors at pointer. Seven unit tests and thirteen browser cases passed. Sites version 13 source: 85912b380a2aaa2cf816fee31ab3c3d42fa9d7ff. No new APK built.
+
+
 ## Student Journey published - 2026-10-22
 
 Version 11 adds Journey: major/year/interests/goals profile, HIP experiences (High-Impact Practice, confirmed by user), private notes, selected faculty briefing with editable text download, hackathon and manually logged LeetCode progress, bookmarks, due reminders linked to Daily Do's and optional calendar blocks, manual P-card balance. Read docs/STUDENT_JOURNEY.md for user instructions and architecture.
