@@ -17,8 +17,9 @@ test('left skips unread; right marks a notice read without creating tasks',async
  await expect(page.locator('.daily-swipe-card')).toContainText('Return your library book');
  await page.getByRole('button',{name:'Mark as read'}).click();
  await expect.poll(async()=>(await data(page))?.items[2].read).toBe(true);
- expect((await data(page)).items[0].status).toBe('pending');expect((await data(page)).items).toHaveLength(5);
- await page.getByRole('button',{name:'Ignore for now'}).click();await page.getByRole('button',{name:'Ignore for now'}).click();
+ expect((await data(page)).items[0].status).toBe('pending');expect((await data(page)).items).toHaveLength(8);
+ const remaining=(await data(page)).items.slice(3);
+ for(let i=0;i<remaining.length;i++)await page.getByRole('button',{name:'Ignore for now'}).click();
  await page.getByRole('button',{name:'Review skipped items'}).click();await expect(page.locator('.daily-swipe-card')).toContainText('Confirm our afternoon');
 });
 test('phone swipes skip and reply; editing does not trigger a swipe',async({page})=>{

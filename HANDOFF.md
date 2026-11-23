@@ -1,5 +1,15 @@
 # Persona Campus - working status
 
+## Contextual campus chat published on 23 November 2026
+
+The public site runs version 17 from Sites source `d765468a63dee147a94af85be2a50095f3544a0a`. Deployment `appgdep_6b03a99ad9ec81918c2f8623492c9d58` succeeded. [Open Grinnell Persona](https://grinnell-persona.surbhitparashar7.chatgpt.site)
+
+Chat searches invitations in Daily Do’s, matches interests from the current request, chat or enabled Journey profile, checks calendar conflicts, and supports reading the source, editing a reply and blocking time. Students can paste their own emails. Messages, replies and time blocks use browser storage. Connecting an external Gmail or Outlook account remains future work.
+
+For flexible wording, the Groq endpoint selects its information source with a structured response. Matching and calendar updates run on the device. Public campus searches support paraphrases, typos, clarification and source-backed next steps. The student guide covers examples, design principles and research. [Read the chat guide](docs/AGENT_CHAT.md)
+
+Verification included 98 passing unit tests, 41 passing browser tests, mobile lint and typechecking, embedded bundle parsing, and comparison of the web assets to the packaged Worker. The public-site smoke test covered the original inbox question, a calendar booking, an indirect request about catching a gig, and an unfamiliar music invitation request that used one live Groq call. The final navigation cleanup also passed the focused map and inbox tests.
+
 ## Visual Journey published - 2026-10-29
 
 Journey is now a compact visual story: profile identity, four progress counters, one next-step card, a chronological milestone rail, horizontal date and saved-resource cards, and a small P-card tile. Existing forms, faculty brief download, privacy controls, reminders, chat integration and local storage remain intact. Mobile browser tests passed for persistence, calendar/Daily Do's, and AI opt-in privacy; focused Journey unit tests passed. Sites version 14, source d72db192e4a77ca008252f111b80a5d8b2770172, deployment appgdep_6ae34aaf4b3481918ad36fa7df3a06e7.

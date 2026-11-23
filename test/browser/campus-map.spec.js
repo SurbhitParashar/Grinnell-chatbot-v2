@@ -14,7 +14,7 @@ test('accessibility multipoints, off-campus records, and empty searches are hand
 test('map markers select with a pointer and viewport pans and zooms',async({page})=>{
  await page.setViewportSize({width:1440,height:950});await page.goto('/');await page.getByRole('button',{name:'Map',exact:true}).click();
  await page.getByLabel('Search campus landmarks').fill('Burling');await page.locator('.scene-pin').first().click();await expect(page.locator('.explorer-detail')).toContainText('Burling Library');
- const before=await page.locator('.campus-scene').getAttribute('viewBox');await page.getByRole('button',{name:'Zoom in'}).click();expect(await page.locator('.campus-scene').getAttribute('viewBox')).not.toBe(before);
+ const scene=page.locator('.campus-scene'),before=await scene.getAttribute('viewBox');await page.getByRole('button',{name:'Zoom in'}).click();await expect(scene).not.toHaveAttribute('viewBox',before);
  await page.locator('.campus-scene').focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('Home');await expect(page.locator('.scene-labels')).toContainText('Burling');
 });
 test('two-finger touch zoom changes the campus view without selecting a place',async({page,context})=>{

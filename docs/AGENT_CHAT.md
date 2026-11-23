@@ -1,38 +1,35 @@
-# Contextual Persona chat
+# Asking Grinnell Persona
 
-Updated 22 October 2026.
+Start with the thing you want to do. For example, ask “Check my email for an event I’d like.” If you mentioned your interests in this chat, Persona uses them. You can also allow chat to use the interests in your Journey profile. If it needs an interest, it asks once. “Music, please” is enough.
 
-Chat now uses Groq's `openai/gpt-oss-120b` for flexible questions and follow-ups. The model is fixed in `backend/persona-api.js`; it uses the existing Groq credential. No OpenAI API calls or paid-provider fallback were added. Provider availability and the account's free-plan limits still apply.
+An invitation shows the sender, the reason it matched, and the date, time and place available in the message. Open the email to see the original wording. Ask “Does it fit my calendar?” or “Book the first one.” A successful booking appears in the Calendar tab. If two events overlap, Persona shows the conflict. If the sender left out a time, ask for a draft reply to get it confirmed.
 
-## Try a conversation
+## What information is available?
 
-1. "I am vegetarian and only have 40 minutes."
-2. "Where could I grab a bite?"
-3. "And somewhere quieter after that?"
-4. "I fancy a music evening. Can you help me sign up?"
+- **Daily Do’s** includes starter messages for trying the experience. You can add an email by asking “Add an email to Persona,” then pasting the sender, subject and message. This inbox and its reply drafts live on this device. Gmail and Outlook synchronization and external sending are outside this version.
+- **Calendar** contains a starter class plan and the blocks you save. Times use Grinnell’s time zone. A block reserves time in Persona. To register for a college event, use the organizer’s listing. [Grinnell events](https://events.grinnell.edu/)
+- **Campus questions** draw on selected college resources, directory information, and campus landmarks. Official links let you verify changing hours, eligibility and availability. Journey personalization is optional.
 
-The chat remembers turns within the current tab session and restores them on reload. New chat clears only chat memory, not calendar blocks, Daily Do's, or saved map pins. Up to 60 turns are retained locally. The AI gets up to 8 recent compact messages plus a bounded earlier-user-context note. This is bounded memory, not unlimited recall.
+## How a campus assistant should answer
 
-## Actions
+| Principle | What the student experiences |
+| --- | --- |
+| Understand the task behind the wording | “My radiator is dead” leads to housing help. “A quiet corner to cram?” leads to study spaces. |
+| Combine information for one decision | An inbox search can use interests, the original invitation and a calendar conflict in the same conversation. |
+| Remember just enough | “The second one,” “instead,” and “tomorrow” refine a search. A new campus topic starts a different answer. |
+| Show the reason and the evidence | Each recommendation points to its sender. Campus answers offer the relevant college resource or map destination. |
+| Clarify where a choice matters | If two invitations could be booked, the student picks one. A missing event time stays open until the sender confirms it. |
+| Help when information runs out | A failed inbox search can lead to the college calendar or student organizations. For an unverified campus question, Persona can draft a specific inquiry or offer a suggested next step. |
+| Make the next step work | Read the original message, edit a reply, open directions, or save a block. Booking the same invitation twice gives one calendar entry. |
 
-- Map: opens a real known campus destination in the app, with location permission or manual start.
-- Calendar: saves the chosen time block in the local calendar and reports conflicts.
-- Daily Do's: opens the selected current card for review/edit/action.
-- Registration preparation: saves interest and blocks time after review. Suggested events are not confirmed college events; actual registration must be completed through the official listing. No external registration is submitted.
-- Official page: opens a locally allowlisted college link.
+Georgia State’s Pounce informed the focus on helping a student finish a concrete task. ASU’s Experience Center informed the use of college sources and pathways to human help. Grinnell’s organizations and events pages give students somewhere to continue when the inbox has no match. [Georgia State](https://success.gsu.edu/reduction-of-summer-melt/) · [Arizona State](https://tech.asu.edu/features/experience-center-chatbot) · [Grinnell student organizations](https://www.grinnell.edu/life/organizations)
 
-Model output can select only actions offered by app code. The model does not execute code, issue arbitrary links, send messages, or mutate records. Deterministic calendar/map/inbox commands still work directly.
+## How the web app works
 
-## Efficiency and privacy
+The browser handles recognized inbox, calendar, Journey and map requests directly. For flexible wording, it can make one request to the server-side Groq model `openai/gpt-oss-120b`. The model can select a read operation such as searching invitations. The browser performs that search, applies filters, and builds the answer from local records. Only the app can save a calendar block. Common searches continue to work during provider outages.
 
-One provider call per flexible question, with no autonomous tool loop or automatic retry. Relevant topic excerpts, up to 5 places, suggested events, and matching local inbox/calendar snippets are selected in the browser. The full landmark list, geometry, directory, and inbox are never sent. Large prompts trim older messages and excerpts. Typical smoke checks used roughly 800-1,100 input tokens and 150-240 output tokens; these are examples, not fixed costs. Output is capped at 1,100 tokens including reasoning. Timeout: 14 seconds server / 16 seconds browser.
+Chat keeps up to 60 turns for the tab session and survives reload. The model receives the current question, up to eight recent eligible messages, a short earlier-context note, and relevant campus information. The app excludes inbox records, calendar entries and completed private turns from the model request. An enabled Journey profile can supply selected experience details. New chat clears the conversation.
 
-The provider receives the question, compact conversation and relevant local workspace details. The app retains chat in sessionStorage, with no new server-side chat database. Groq's own data policies apply. The key is a Sites runtime secret, never a browser asset. Rate limits are per process/isolate (8 requests/minute/IP, 3 concurrent); this is not a globally distributed abuse-control service.
+The main files are `inbox-events.js` for source matching, `chat-retrieval.js` for campus search, `agent-chat.js` for conversation memory and model requests, `backend/persona-api.js` for model configuration, and `mvp-app.js` for actions. The hosted web app and localhost use the same chat logic.
 
-If AI is unavailable, the app provides relevant local campus information and available actions, or a focused clarification acknowledging the gap. It does not claim an unknown fact is verified. Generative wording can still be imperfect; official dates, hours, menus and registration availability should be checked at the source.
-
-## Files and deployment
-
-`agent-chat.js`: retrieval, compact memory and browser API client. `backend/persona-api.js`: portable server-only Groq endpoint. `mvp-app.js`: rendering and action handling. `scripts/prepare-agent-site.mjs`: explicit asset allowlist and Worker source preparation. `server.js` exposes the same endpoint on localhost. The hosted Site preserves its project ID and audience, using a Worker with embedded static assets and the `GROQ_API_KEY` runtime secret. The legacy crawl/research backend is unchanged and is not deployed with this lightweight chat endpoint.
-
-Mobile HTML is regenerated; a new APK is not built. The embedded offline HTML has no hosted AI connection configured and uses local fallback until a backend URL is wired into the native shell.
+The model must select a source in a structured response before the app displays an answer. Campus facts about specific floors, rooms, times and prices are checked against the supplied evidence when a campus topic matches. [Groq structured outputs](https://console.groq.com/docs/structured-outputs)

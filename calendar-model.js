@@ -25,7 +25,11 @@ export function sampleClasses(day = campusDay()) {
 }
 export function parseCalendarRequest(question, candidates = [], day = campusDay()) {
   if (/\b(how (do|can|to)|where (do|can)|don['\u2019]t|do not|never|cancel|remove|delete)\b/i.test(question)) return null;
-  if (!/\b(block|book|reserve|schedule|add|save)\b/i.test(question)) return null;
+  // Nouns in questions like "what's on my schedule?" and "borrow a book"
+  // must not launch the calendar editor.
+  const mutation=/^(?:(?:hey|ok(?:ay)?|yes|please|can you|could you|would you|will you|i (?:want|need)(?: you)? to|lets|let's)[,\s]+)*(?:block|book|reserve|schedule|add|save)\b/i;
+  if (!mutation.test(question.trim())) return null;
+  if (/^(?:book (?:club|loan|return|recommendations?)|(?:add|drop)(?: or (?:add|drop))? (?:a |my )?(?:course|class)\b(?!.*\b(?:am|pm|calendar)\b))/i.test(question.trim()) || /\b(?:bookmark|timeline|journey|inbox|email)\b/i.test(question) && !/\bcalendar\b/i.test(question)) return null;
   let q=question.toLowerCase().replace(/\b([ap])\s*\.?\s*m\b\.?/g,'$1m');
   q=q.replace(/\bon\s+(?:the\s+)?(\d{1,2})\b(?![-\d])/g,'on $1th');
   const ordinals=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth','twenty first','twenty second','twenty third','twenty fourth','twenty fifth','twenty sixth','twenty seventh','twenty eighth','twenty ninth','thirtieth','thirty first'];
@@ -74,6 +78,35 @@ export function parseCalendarRequest(question, candidates = [], day = campusDay(
   const event={id:`personal-${globalThis.crypto.randomUUID()}`,title:title.slice(0,160),date,startTime:fmt(start),endTime:fmt(end),location:'',kind:'personal',sample:false,description:['Added from chat.',assumption,!range&&!duration?'One-hour duration.':''].filter(Boolean).join(' ')};
   return validEvent(event)?{event}:needs();
 }
+export function agendaAnswer(question, blocks, day=campusDay(), force=false) {
+  const q=question.toLowerCase().replace(/[’']/g,'');
+  const agenda=/\b(?:my (?:calendar|schedule|timetable|classes)|what classes|classes (?:today|tomorrow)|whats on (?:today|tomorrow|my plate)|what(?:s| does) my day|am i (?:free|busy|booked|tied up)|do i have (?:class|anything scheduled))\b/;
+  if(!force && !agenda.test(q))return null;
+  if(/\b(?:academic calendar|registrar|add.drop|book|block|remove|delete|teach|address|on campus|campus events)\b/.test(q) && !/\bmy (?:schedule|calendar|classes)\b/.test(q))return null;
+  if(/\b(?:book|block|remove|delete)\b/.test(q))return null;
+  let date=q.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] || (/\btomorrow\b/.test(q)?shiftDay(day,1):day);
+  const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  const weekday=weekdays.findIndex(name=>q.includes(name));
+  if(weekday>=0)date=shiftDay(day,(weekday-new Date(day+'T12:00Z').getUTCDay()+7)%7);
+  const parsed=new Date(date+'T12:00Z');
+  if(!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==date)return null;
+  let from='00:00',to='24:00';
+  if(/morning/.test(q))to='12:00';
+  if(/after lunch|afternoon/.test(q)){from='12:00';to='17:00';}
+  if(/tonight|evening/.test(q))from='17:00';
+  const times=[...q.matchAll(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\.?\b/g)].map(m=>String(+m[1]%12+(m[3]==='p'?12:0)).padStart(2,'0')+':'+(m[2]||'00'));
+  if(times.length===1){if(/\bbefore\b/.test(q))to=times[0];else{from=times[0];if(!/\bafter\b/.test(q)){const [h,m]=from.split(':').map(Number);to=String(h+(m===59?1:0)).padStart(2,'0')+':'+String((m+1)%60).padStart(2,'0');}}}
+  if(times.length>=2){[from,to]=times;}
+  const week=/\b(?:this week|next week|weekly)\b/.test(q) || /\btimetable\b/.test(q) && weekday<0 && !/\b(?:today|tomorrow|\d{4}-\d{2}-\d{2})\b/.test(q);
+  const start=week?shiftDay(weekStart(date),q.includes('next week')?7:0):date,end=week?shiftDay(start,6):date;
+  const classesOnly=/\b(?:my classes|what classes|do i have class)\b/.test(q);
+  const entries=[...sampleClasses(start),...blocks].filter(e=>(!classesOnly || e.kind==='class') && e.date>=start && e.date<=end && e.startTime<to && e.endTime>from).sort((a,b)=>a.date.localeCompare(b.date)||a.startTime.localeCompare(b.startTime));
+  const label=week?dayLabel(start)+' – '+dayLabel(end):dayLabel(date);
+  const sections=[{body:entries.length?'Here’s what’s in your Persona calendar for '+label+'. Times are local to Grinnell.':'Your Persona calendar has no entries in that window for '+label+'.'}];
+  if(entries.length)sections.push({table:{columns:['When','Time','Plan','Source'],rows:entries.slice(0,24).map(e=>[dayLabel(e.date),e.startTime+'–'+e.endTime,e.title,e.kind==='class'?'Class plan':'Your block'])}});
+  return {localOnly:true,badge:'Your calendar',title:entries.length?'On your schedule':'An open window',sections,placeIds:[],links:[],agentActions:[{id:'view:calendar',type:'workspace',label:'View my calendar',data:{tab:'calendar',date:start}}]};
+}
+
 export function googleTemplate(event) {
   const stamp=t=>event.date.replaceAll('-','')+'T'+t.replace(':','')+'00';
   return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:event.title,dates:`${stamp(event.startTime)}/${stamp(event.endTime)}`,ctz:CAMPUS_ZONE,location:event.location||'',details:event.description||''});

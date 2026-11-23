@@ -35,6 +35,11 @@ export function campusNavigationRequest(question,previousPlaces=[]){
  const saved=fromTo?savedCampusStart(fromTo[1]):null;
  const starts=saved?[saved]:fromTo?findCampusPlaces(fromTo[1]):[];
  const current=fromTo&&/^(?:here|me|my (?:current )?location|current location)$/.test(fromTo[1]);
+ if(fromTo && !intent && !reverse){
+   const hasEndpoint=current || starts.length>0 || candidates.length>0;
+   const phrasedAsRequest=/\b(?:want|need|trying|looking|supposed|prefer|help|apply|write|register|interested)\b/.test(fromTo[1]);
+   if(!hasEndpoint || phrasedAsRequest)return null;
+ }
  return {places,start:starts.length===1?starts[0]:null,starts,startText:fromTo?.[1]||'',destinationText:fromTo?.[2]||'',needsStart:!!fromTo&&!current&&starts.length!==1};
 }
 
