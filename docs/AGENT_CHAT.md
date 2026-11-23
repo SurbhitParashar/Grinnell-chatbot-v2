@@ -28,8 +28,12 @@ Georgia State’s Pounce informed the focus on helping a student finish a concre
 
 The browser handles recognized inbox, calendar, Journey and map requests directly. For flexible wording, it can make one request to the server-side Groq model `openai/gpt-oss-120b`. The model can select a read operation such as searching invitations. The browser performs that search, applies filters, and builds the answer from local records. Only the app can save a calendar block. Common searches continue to work during provider outages.
 
-Chat keeps up to 60 turns for the tab session and survives reload. The model receives the current question, up to eight recent eligible messages, a short earlier-context note, and relevant campus information. The app excludes inbox records, calendar entries and completed private turns from the model request. An enabled Journey profile can supply selected experience details. New chat clears the conversation.
+Chat can retain up to 600 messages in the same browser tab, counting both sides. Reloading opens the latest part of your conversation. Use **Show earlier messages** to page back. At the limit, Persona keeps the opening exchange and the most recent messages. Browsers with very little session storage can restore a shorter transcript.
 
-The main files are `inbox-events.js` for source matching, `chat-retrieval.js` for campus search, `agent-chat.js` for conversation memory and model requests, `backend/persona-api.js` for model configuration, and `mvp-app.js` for actions. The hosted web app and localhost use the same chat logic.
+Try “What was my first question?”, “What did you suggest about my research project?”, or “Back to the music invitation from earlier.” Persona can recap the conversation on your device. When you return to an invitation, it checks the current message and calendar before offering or making a booking.
+
+For a model-assisted reply, Persona sends up to ten recent eligible messages and a short selection of older student statements and assistant suggestions relevant to the new question. The selection considers preferences, corrections and topic changes, and adds no extra model call. Inbox records, calendar details and private exchanges stay on the device. New chat clears the conversation memory. Calendar blocks and Daily Do’s items remain in their own workspaces.
+
+The main files are `chat-memory.js` for same-chat recall, `inbox-events.js` for invitation matching, `chat-retrieval.js` for campus search, `agent-chat.js` for model requests, `backend/persona-api.js` for model configuration, and `mvp-app.js` for actions. The hosted web app and localhost use the same chat logic.
 
 The model must select a source in a structured response before the app displays an answer. Campus facts about specific floors, rooms, times and prices are checked against the supplied evidence when a campus topic matches. [Groq structured outputs](https://console.groq.com/docs/structured-outputs)

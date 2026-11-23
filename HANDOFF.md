@@ -1,5 +1,13 @@
 # Persona Campus - working status
 
+## Longer same-chat memory published on 23 November 2026
+
+Version 18 is live at [Grinnell Persona](https://grinnell-persona.surbhitparashar7.chatgpt.site). Sites source `6febc68de62adf321ddaf167993a97900e817450`, deployment `appgdep_6b041648bc8c8191bc291b828709ca83`.
+
+The tab retains up to 600 messages across reloads. The browser selects relevant older exchanges, preferences and corrections alongside recent conversation. Students can page back, request a recap, or return to an invitation and check the current message. New chat clears the transcript. [Student guide](docs/AGENT_CHAT.md)
+
+In a synthetic production conversation with 105 unrelated exchanges, Persona recovered the early project nickname and the updated budget after reload using one model call. The private invitation stayed out of the request, and New chat cleared the test conversation. The full unit suite passed 104 tests. The full browser suite passed 42 tests, with all seven affected browser cases also passing on the final source.
+
 ## Contextual campus chat published on 23 November 2026
 
 The public site runs version 17 from Sites source `d765468a63dee147a94af85be2a50095f3544a0a`. Deployment `appgdep_6b03a99ad9ec81918c2f8623492c9d58` succeeded. [Open Grinnell Persona](https://grinnell-persona.surbhitparashar7.chatgpt.site)

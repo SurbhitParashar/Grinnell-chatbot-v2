@@ -3,32 +3,13 @@ import { CAMPUS_PLACES } from './campus-landmarks.js';
 import { findCampusPlaces } from './campus-navigation.js';
 import { campusDay } from './calendar-model.js';
 import { campusFollowup, retrieveCampusTopics, topicResponse } from './chat-retrieval.js';
+import { openChatSession } from './chat-memory.js';
 
 const agentNorm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const agentSynonyms={broke:'financial aid scholarship',fees:'financial aid tuition',funding:'scholarships financial aid',scholarship:'scholarships financial aid',prof:'faculty professor',lor:'recommendation career',intern:'internship career',internships:'internship career',lost:'map directions',eat:'food dining',lunch:'food dining',dinner:'food dining',wifi:'technology help',anxious:'wellness support',hungry:'food dining',starving:'food dining',bite:'food dining',caffeine:'coffee',chill:'outdoor recreation',bored:'events clubs music',lonely:'clubs student support',jam:'music events',gig:'music events',coding:'technology computer science workshop',broken:'repair housing',leaking:'repair housing',heater:'repair housing',cv:'resume career',stressed:'wellness support',quiet:'library study space',quieter:'library study space',study:'library',enroll:'registration courses',signup:'registration events'};
 const topicPlaces={dining:['Rosenfield Center','Humanities and Social Studies Center'],library:['Burling Library','Kistle Science Library'],sports:['Bear Recreation and Athletic Center'],arts:['Bucksbaum Arts Center'],admission:['Admission and Student Financial Services'],health:['Forum'],career:['Center for Careers']};
 export function agentExpanded(q){return agentNorm(q).split(' ').map(w=>`${w} ${agentSynonyms[w]||''}`).join(' ');}
-export function createChatMemory(storage){
- try{storage??=globalThis.sessionStorage;}catch{}
- let turns=[];try{const value=JSON.parse(storage?.getItem('persona-chat-session')||'[]');if(Array.isArray(value))turns=value.filter(t=>t&&['user','assistant'].includes(t.role)&&typeof t.content==='string').slice(-60);}catch{}
- for(const [i,turn] of turns.entries()){
-   if(turn.answer && (turn.answer.localOnly || ["Daily Do's",'Your calendar','Your journey'].includes(turn.answer.badge))){
-     turn.localOnly=true;turn.answer.localOnly=true;
-     if(turns[i-1]?.role==='user')turns[i-1].localOnly=true;
-   }
- }
- const persist=()=>{try{storage?.setItem('persona-chat-session',JSON.stringify(turns));}catch{}};
- return {get turns(){return turns;},add(role,content,answer){
-   if(answer?.localOnly&&turns.at(-1)?.role==='user')turns.at(-1).localOnly=true;
-   turns.push({role,content:String(content).slice(0,5000),...(answer?{answer}:{})});
-   turns=turns.slice(-60);persist();
- },clear(){turns=[];persist();},context(){
-   const eligible=turns.slice(0,-1).filter(t=>!t.localOnly&&!t.answer?.localOnly);
-   const history=eligible.slice(-8).map(t=>({role:t.role,content:t.content.slice(0,850)}));
-   const memory=eligible.slice(0,-8).filter(t=>t.role==='user').map(t=>t.content).join(' | ').slice(-1700);
-   return {history,memory};
- }};
-}
+export const createChatMemory=openChatSession;
 export function answerMemory(answer){if(answer.localOnly)return '';return [answer.title,...(answer.sections||[]).flatMap(s=>[s.body,...(s.facts||[]).map(r=>r.join(': '))]),...(answer.events||[]).map(e=>`${e.title} at ${e.location}, ${e.date} ${e.startTime}`)].filter(Boolean).join('\n').slice(0,3500);}
 export function agentContext(question,{previous,history=[],memory='',journey=null}={}){
  const expanded=agentExpanded(question);
@@ -57,7 +38,7 @@ export function agentContext(question,{previous,history=[],memory='',journey=nul
  };
  const input={question,history:[...history],memory,evidence,actions:bounded.map(a=>({id:a.id,label:a.label}))};
  while(JSON.stringify(input).length>11000&&input.history.length>2)input.history.splice(0,2);
- if(JSON.stringify(input).length>11000){input.memory=input.memory.slice(-800);input.evidence.topics=input.evidence.topics.slice(0,2);}
+ if(JSON.stringify(input).length>11000){input.evidence.topics=input.evidence.topics.slice(0,2);}
  return {input,actions:bounded,places,events,chosen,baseline};
 }
 export async function askPersona(question,options){
@@ -72,7 +53,9 @@ export async function askPersona(question,options){
  if(resolved)return topicResponse([resolved],question);
  const answerText=[result.body,...(result.bullets||[])].join(' ');
  const specificDetails=answerText.match(/\b(?:(?:upper|lower|ground|top|basement|first|second|third|fourth|\d+(?:st|nd|rd|th))[- ]+floors?|room\s+[a-z]?\d{2,4}|\d{1,2}(?::\d{2})?\s*(?:am|pm))\b|\$\d+(?:\.\d{2})?/gi) || [];
- const sourcesText=agentNorm(JSON.stringify([context.input.evidence.topics,context.input.evidence.places,context.input.evidence.suggestedEvents,question]));
+ const remembering=/\b(?:my (?:earlier |current |previous )?(?:budget|limit|plan)|i (?:said|told|mentioned)|you (?:suggested|recommended)|we (?:discussed|decided))\b/i.test(question);
+ const chatEvidence=remembering?[context.input.memory,...context.input.history.map(t=>t.content)]:[];
+ const sourcesText=agentNorm(JSON.stringify([context.input.evidence.topics,context.input.evidence.places,context.input.evidence.suggestedEvents,question,...chatEvidence]));
  if(context.chosen.length && specificDetails.some(detail=>!sourcesText.includes(agentNorm(detail)))){
    const grounded=topicResponse(context.chosen,question);
    if(grounded.topic==='library' && /quiet|cram|focus|study/i.test(question))grounded.sections.unshift({body:'Burling is a place to start. Ask at the library desk which study spaces are quiet and available when you arrive.'});

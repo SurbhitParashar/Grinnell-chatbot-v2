@@ -204,9 +204,53 @@ function describeInvite(invite, preferences, calendar, checkTime) {
   return {heading:event.title, body:item.body?.split(/(?<=[.!?])\s/)[0]?.slice(0,240), facts};
 }
 
+function earlierInvitation(question,input){
+  const q=normalizeMail(question);
+  if(!/\b(?:earlier|again|back to|from before|previously|we discussed|you (?:found|showed|suggested|mentioned))\b/.test(q) || !/\b(?:invite|invitation|email|message|event|jam|workshop)\b/.test(q))return null;
+  const past=(input.turns||[]).filter(t=>t.role==='assistant' && t.answer?.inboxSearch?.ids?.length).reverse();
+  if(!past.length)return null;
+  const current=new Map(input.items.map(item=>[item.id,item]));
+  const terms=mailWords(q).filter(w=>!['earlier','again','back','previously','discussed','mentioned','found','showed','before','first','second','last'].includes(w));
+  const ids=[...new Set(past.flatMap(t=>t.answer.inboxSearch.ids))];
+  const scored=ids.map(id=>{
+    const item=current.get(id);
+    const words=new Set(mailWords([item?.subject,item?.invitation?.title,item?.sender].filter(Boolean).join(' ')));
+    return {id,score:terms.filter(w=>words.has(w)).length};
+  });
+  const best=Math.max(0,...scored.map(i=>i.score));
+  const matches=best?scored.filter(i=>i.score===best).map(i=>i.id):past[0].answer.inboxSearch.ids;
+  if(!best && (!/\b(?:that|those|the first|the second|the third|last)\b/.test(q) ||
+    terms.some(term=>!['book','save','block','put','calendar','read','draft','reply','discussed','about','invitation','invitations','third','second','last','time'].includes(term))))return null;
+  const old=past.find(t=>t.answer.inboxSearch.ids.includes(matches[0])).answer.inboxSearch;
+  const search={...old,ids:matches.slice(0,3)};
+  if(matches.length>1 && !/\b(?:first|second|third|last)\b/.test(q)){
+    return inboxBase('Which earlier invitation?', [{body:'I found more than one in our conversation. Pick the one you meant.'}],search,{
+      followups:search.ids.map((id,i)=>'Show the '+['first','second','third'][i]+' invitation'),
+      agentActions:search.ids.map(id=>current.get(id)).filter(Boolean).map(sourceAction)});
+  }
+  const ordinal=q.match(/\b(first|second|third|last)\b/)?.[1]||'first';
+  const draft=/\b(?:draft|reply)\b/.test(q);
+  let verb=draft?'Draft a reply to':'Show';
+  const command=q.match(/^(?:(?:please|can you|could you|would you)\s+)*(?:book|block|add|save|schedule)\s+(.+)/);
+  if(command){
+    // Carry a booking across topics only for a plain reference to an earlier
+    // invite. Extra conditions or changed dates go through review.
+    const allowed=new Set('a an the first second third last it that this one my to calendar time on from earlier previously again email invite invitation event you found showed mentioned me we discussed please'.split(' '));
+    for(const id of search.ids){
+      const item=current.get(id);
+      for(const word of normalizeMail([item?.subject,item?.sender,item?.invitation?.title].join(' ')).match(/[a-z0-9]+/g)||[])allowed.add(word);
+    }
+    if((command[1].match(/[a-z0-9]+/g)||[]).every(word=>allowed.has(word)))verb='Book';
+  }
+  // Resolve the selected ID against the live workspace and run the normal conflict checks.
+  return inboxEventAnswer(verb+' the '+ordinal+' invitation',{...input,turns:[],previous:{inboxSearch:search}},true);
+}
+
 export function inboxEventAnswer(question, input, force = false) {
   const q = normalizeMail(question), previous = input.previous?.inboxSearch;
   if (topicSwitch.test(q) || /^(?:show |list |check )?(?:my |all )?unread (?:emails?|messages?)\??$/.test(q)) return null;
+  const recalled=earlierInvitation(question,input);
+  if(recalled)return recalled;
   const newSearch=/^(?:please )?(?:show|list) (?:me )?all (?:my )?(?:invites|invitations)\b/.test(q);
   const follow = !newSearch && inboxFollowup(q, previous);
   if (!wantsInboxSearch(q) && !follow && !force && !newSearch) return null;
