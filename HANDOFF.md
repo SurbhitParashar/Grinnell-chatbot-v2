@@ -1,5 +1,30 @@
 # Persona Campus - working status
 
+## Map tab redesign published - 8 December 2026
+
+Version 20 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `40033cc72c18b2c591a8cda5dd5152db4498e80b`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_5da11ce109a081918c5b9408198d130f`, deployment `appgdep_6b180221290c81919aa1381ec7bb0423` succeeded. Existing public audience and runtime secrets preserved.
+
+Release checks: all 108 unit tests and all 14 map/navigation browser tests passed. Regenerated the Worker from root source, built it and checked its syntax. The three changed public assets match production exactly. Production browser smoke passed map search with Enter, chat-to-map directions, route estimates, mobile sheet minimize/expand, desktop routes and no horizontal overflow or page errors. Screenshots: ignored `artifacts/production-map-mobile-2026-12-08.png` and `artifacts/production-map-desktop-2026-12-08.png`. Packaging used native Windows tar after Git's bundled tar crashed. No APK rebuilt.
+
+`campus-explorer.js` was rewritten, with the same public API (`startNavigation`, `pickStart`, `explore`, `nearby`), so chat-to-map flows are unchanged. The explorer CSS block in `mvp.css` was replaced.
+
+- **Camera:** eased transitions for selecting a place, zoom buttons, Home and route fitting (reduced motion is respected). Pinch zooms around the fingers, double-tap or double-click zooms in, a drag ends with inertia, and panning is bounded to the campus.
+- **Overlap-aware framing:** selecting a place or fitting a route centers it in the part of the map that the open card does not cover: right of the card on desktop, above the sheet on phones.
+- **Labels:** A/B route endpoints reserve label space first. Street names keep a constant screen size and follow the street angle. Art and outdoor markers are labeled only in their own layers. Routes show only key landmarks unless zoomed in far.
+- **Directions card:** shows the minutes and meters, then A/B selectors with a "use my location" button and swap. It includes a step list with turn directions. Turns come from the bearing change between mapped path segments (no new data). Phones get a bottom sheet with a minimize handle. A route line casing improves contrast.
+- **Show my location:** a map control that places a blue dot with an accuracy ring, without starting directions. The position stays in memory only, as before. Place cards then show the straight-line distance from you.
+- **Search and list:** results show highlighted matches, Enter opens the first result, and Escape clears the search or closes a card. Address-only names sort last, and the count shows correct singular/plural. On phones the list is a full-width dropdown.
+- **Layout:** layer chips have color dots and an edge fade. The hint fades after a few seconds. On phones the page heading is hidden to give the map room. Raw coordinates appear only for off-campus places, which now also link to OpenStreetMap.
+- **Data:** `campus-navigation.js` route steps now carry `at` (index into `points`) so turns can be computed.
+
+Validation:
+- All 108 unit tests passed.
+- All 42 browser tests passed. In parallel runs this low-memory machine crashed a worker ("Zone Allocation failed"), so the failed tests were re-run with one worker and passed.
+- The mobile bundle was regenerated and the mobile typecheck passed.
+- Phone and desktop screenshots were reviewed for the overview, search, place card, route, minimized sheet, 3D view and locate.
+
+Not verified: physical-device gestures and GPS. Publication completed in the release above.
+
 ## Chat quality and welcome screen published - 8 December 2026
 
 Version 19 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `eba894094103b4ff507a62db4d31becb49db736d`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_febcb479e4c08191be36a6ef8fb87f60`, deployment `appgdep_6b17ed808f9c81919183f834937882d8` succeeded. Existing public audience and runtime secrets preserved.

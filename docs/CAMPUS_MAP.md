@@ -1,5 +1,30 @@
 # Campus explorer: sources, coverage, and maintenance
 
+## Interaction (December 2026)
+
+**Moving the map**
+- Drag to pan; a fast drag keeps gliding.
+- Pinch zooms around your fingers.
+- Scroll, double-tap or double-click, or use + and − to zoom.
+- The frame button returns to the whole campus.
+- Camera moves are eased unless the device asks for reduced motion.
+- Keyboard: arrows pan, +/− zoom, Home resets, and Escape closes the open card or list.
+
+**Finding and opening places**
+- Search highlights matches, and Enter opens the first result.
+- A selected place is centered in the area the card leaves visible.
+
+**Directions**
+- The directions card shows the walking time first, then the start (A) and destination (B) pickers.
+- Next to A, the target button uses your location.
+- The swap button appears when A is a campus place.
+- The step list derives left and right turns from the bearing change between mapped path segments. Turns inside one long unnamed path are split at sharp bends.
+- On phones the card is a bottom sheet. Its handle minimizes it to the time summary.
+
+**Showing your location**
+- "Show my location" places a blue dot with an accuracy ring without starting directions. The position is kept only in memory.
+
+
 User-defined starting pins: an unknown starting name with a known destination opens a map picker. Tap/click or use the map center after panning. The destination selector handles library ambiguity. Named coordinates persist only in browser localStorage (`persona-campus-start-pins`); they are user-selected, not official landmarks. Move pin edits them. A/B endpoints stay labeled in 2D/3D; routes fit above the directions panel. Browser location remains separate and is not persisted by this feature.
 
 Prepared 19 October 2026. The Map tab is a custom geographic SVG map, not an iframe or a copy of Concept3D's rendered map artwork. Chat's smaller inline maps still use Leaflet/OpenStreetMap tiles.

@@ -126,6 +126,6 @@ export function campusWalkingRoute(start,destination){
  const chain=[];for(let id=winner;id!==-1;id=previous[id])chain.push(id);chain.reverse();
  const a={distance:campusMeters(start,nodes[chain[0]])},b={distance:campusMeters(destination,nodes[winner])};
  let meters=a.distance+b.distance;const steps=[];
- for(let i=1;i<chain.length;i++){const edge=nodes[chain[i-1]].edges.find(e=>e.to===chain[i]);meters+=edge.distance;const last=steps.at(-1);if(last?.name===edge.name)last.meters+=edge.distance;else steps.push({name:edge.name,meters:edge.distance,stairs:edge.steps});}
+ for(let i=1;i<chain.length;i++){const edge=nodes[chain[i-1]].edges.find(e=>e.to===chain[i]);meters+=edge.distance;const last=steps.at(-1);if(last?.name===edge.name){last.meters+=edge.distance;last.stairs=last.stairs||edge.steps;}else steps.push({name:edge.name,meters:edge.distance,stairs:edge.steps,at:i-1});}
  return {points:chain.map(id=>[nodes[id].lat,nodes[id].lng]),meters:Math.round(meters),minutes:Math.max(1,Math.ceil(meters/75)),steps,connectors:[a.distance,b.distance]};
 }
