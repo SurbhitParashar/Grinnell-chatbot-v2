@@ -1,5 +1,31 @@
 # Persona Campus - working status
 
+## Chat quality and welcome screen published - 8 December 2026
+
+Version 19 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `eba894094103b4ff507a62db4d31becb49db736d`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_febcb479e4c08191be36a6ef8fb87f60`, deployment `appgdep_6b17ed808f9c81919183f834937882d8` succeeded. Existing public audience and runtime secrets preserved.
+
+Release validation: all 108 unit tests and all 42 browser tests passed. Regenerated the Worker from root source, built it and checked its JavaScript syntax. Production browser smoke confirmed HTTP 200, six welcome suggestions, no mobile horizontal overflow, local greeting and New chat behavior, and no page errors. A real `/api/persona` request returned HTTP 200 with an AI answer (1,324 input / 378 output tokens). Screenshot: ignored `artifacts/production-2026-12-08.png`. No APK rebuilt.
+
+Chat opens on a welcome panel with a time-of-day greeting, the open Daily Do's count and six suggested requests. The panel sits next to `#conversation`, so the log stays empty until a message is sent. New chat is a compact icon, so the placeholder and buttons no longer wrap on phones. Model bullets render as a numbered list, and an amber notice marks replies that came from saved information because the AI was busy or unavailable.
+
+Agent fixes in `agent-chat.js`:
+- Greetings and thanks are answered locally, with no model call and no "draft a question" button.
+- Event cards and map buttons survive topic resolution and grounding, which fixed the flaky `known event booking` browser test.
+- Prepared answers, such as the Dean of Students route, are passed to the model as `preparedAnswer` evidence.
+- Invented emails and phones are replaced with a directory pointer; claims about opening hours are grounded; `(map:123)` artefacts are stripped.
+- "5 pm" matches stored 17:00 event times.
+- Duplicate "Directions to" buttons are removed.
+
+`mvp-app.js` handles "sign me up for the first one" and "register me for it" locally. `chat-retrieval.js` gained registrar, transcript, jobs, counseling, safety and airport phrasings.
+
+Server changes in `backend/persona-api.js`:
+- The system prompt went from 5,001 to 3,138 characters (about 465 fewer tokens per call), keeping every rule and adding rules against invented contacts and hours, and for follow-ups written in the student's voice.
+- Groq's Retry-After is passed through, and the client retries once when the wait is 10 seconds or less.
+- The per-IP limit went from 8 to 12 per minute.
+- Measured usage is about 1,600-2,000 input tokens and 260-300 output tokens per call. The free tier's 8,000 TPM can still be reached with 4-5 quick questions in a minute.
+
+Implementation validation: 108 unit tests passed, including new tests for small talk, event retention, contact scrubbing, hours grounding, retry/notice and Retry-After. All 42 browser tests passed. Mobile bundle regenerated; mobile typecheck and lint passed. Live Groq checks of food, stress, late-night study, registrar and inbox questions were reviewed by hand. Generated wording is still not exhaustively fact-checked: cuisine descriptors such as "Mexican" can still appear. Worker generation and publication were completed in the release above.
+
 ## Longer same-chat memory published on 23 November 2026
 
 Version 18 is live at [Grinnell Persona](https://grinnell-persona.surbhitparashar7.chatgpt.site). Sites source `6febc68de62adf321ddaf167993a97900e817450`, deployment `appgdep_6b041648bc8c8191bc291b828709ca83`.

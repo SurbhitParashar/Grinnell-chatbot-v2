@@ -39,3 +39,28 @@
 /* Hide scrollbar chrome without changing scrolling or touch behavior. */
 *{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* Chat welcome, readable lists, notices and a compact composer. */
+.chat-welcome{flex:1;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;padding:18px 0 8px;animation:welcome-in .35s ease-out}
+.chat-welcome~.conversation:empty{flex:0}
+.welcome-kicker{margin:0 0 10px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#b9a8ff}
+.chat-welcome h1{margin:0 0 10px;font-size:32px;line-height:1.15;letter-spacing:-.8px;font-weight:650}
+.welcome-copy{margin:0 0 22px;color:#a9adb5;font-size:16px;line-height:1.55;max-width:560px}
+.welcome-ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.welcome-ideas button{text-align:left;padding:14px 16px;border:1px solid #33363c;border-radius:16px;background:#17191c;color:#e4e6ea;font-size:15px;line-height:1.35;transition:background .15s,border-color .15s,transform .15s}
+.welcome-ideas button:hover,.welcome-ideas button:focus-visible{background:#1f2126;border-color:#6f60a8;transform:translateY(-1px)}
+.welcome-more{align-self:flex-start;margin-top:14px;padding:8px 2px;color:#c9bcff;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+@keyframes welcome-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.answer-list{margin:14px 0 0;padding:0;list-style:none;counter-reset:answer}
+.answer-list li{counter-increment:answer;position:relative;padding:10px 0 10px 38px;border-bottom:1px solid var(--line);color:#d8dade}
+.answer-list li:last-child{border-bottom:0}
+.answer-list li::before{content:counter(answer);position:absolute;left:0;top:11px;width:24px;height:24px;border-radius:50%;background:#262333;color:#c9bcff;font-size:13px;font-weight:600;display:grid;place-items:center;line-height:1}
+.answer-notice{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#2a2417;border:1px solid #4a3f22;color:#e9d9a8;font-size:14px;line-height:1.5}
+.assistant-message{animation:welcome-in .25s ease-out}
+.followups button{background:#16181b}
+.followups button::before{content:'↳ ';color:#8f84b8}
+#new-chat{width:40px;height:40px;padding:0;color:#b7b2c3;border-radius:50%}
+#new-chat:hover,#voice-button:hover{background:#26282d}
+#send-button:disabled{opacity:.45}
+@media(max-width:600px){.chat-welcome h1{font-size:27px}.welcome-copy{font-size:15px;margin-bottom:18px}.welcome-ideas{grid-template-columns:1fr 1fr;gap:8px}.welcome-ideas button{padding:12px;font-size:14px;border-radius:14px}.composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(prefers-reduced-motion:reduce){.chat-welcome,.assistant-message{animation:none}}

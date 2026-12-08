@@ -36,4 +36,8 @@ For a model-assisted reply, Persona sends up to ten recent eligible messages and
 
 The main files are `chat-memory.js` for same-chat recall, `inbox-events.js` for invitation matching, `chat-retrieval.js` for campus search, `agent-chat.js` for model requests, `backend/persona-api.js` for model configuration, and `mvp-app.js` for actions. The hosted web app and localhost use the same chat logic.
 
-The model must select a source in a structured response before the app displays an answer. Campus facts about specific floors, rooms, times and prices are checked against the supplied evidence when a campus topic matches. [Groq structured outputs](https://console.groq.com/docs/structured-outputs)
+The model must select a source in a structured response before the app displays an answer. Campus facts about specific floors, rooms, times, prices and opening hours ("24 hours", "open late", "extended hours") are checked against the supplied evidence when a campus topic matches; unsupported claims fall back to stored topic facts. Email addresses and phone numbers that are not in the evidence are replaced with a pointer to the campus directory. [Groq structured outputs](https://console.groq.com/docs/structured-outputs)
+
+Greetings and thanks are answered on the device without a model call. When a prepared answer exists (for example the Dean of Students route), it is sent to the model as `preparedAnswer` evidence and its official links are offered as actions. "Sign me up for the first one" or "register me for it" after event cards opens registration preparation for that event directly.
+
+The free Groq tier has a per-minute token cap. If it answers 429 with a short wait (10 seconds or less), the chat shows "Persona is busy. Trying again…" and retries once. Otherwise the reply uses saved campus information and says so in a highlighted notice. Answers with a list from the model render as a numbered list.
