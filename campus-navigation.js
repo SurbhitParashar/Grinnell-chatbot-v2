@@ -105,7 +105,8 @@ function graph(){
   const points=[w.points[0]];for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],parts=Math.max(1,Math.ceil(campusMeters({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]})/15));for(let j=1;j<=parts;j++)points.push(j===parts?b:[a[0]+(b[0]-a[0])*j/parts,a[1]+(b[1]-a[1])*j/parts]);}
   for(let i=1;i<points.length;i++){const a=node(points[i-1]),b=node(points[i]),distance=campusMeters(nodes[a],nodes[b]);if(!distance)continue;const edge={distance,weight:distance*(w.kind==='road'?1.35:1),name:w.name|| (w.type==='steps'?'Steps':'Campus path'),steps:w.type==='steps'};nodes[a].edges.push({...edge,to:b});nodes[b].edges.push({...edge,to:a});}
  }
- let component=0;for(let i=0;i<nodes.length;i++){if(nodes[i].component!==undefined)continue;const stack=[i];nodes[i].component=component;while(stack.length){const id=stack.pop();for(const e of nodes[id].edges)if(nodes[e.to].component===undefined){nodes[e.to].component=component;stack.push(e.to);}}component++;}
+ let component=0;const sizes=[];for(let i=0;i<nodes.length;i++){if(nodes[i].component!==undefined)continue;const stack=[i];nodes[i].component=component;sizes[component]=1;while(stack.length){const id=stack.pop();for(const e of nodes[id].edges)if(nodes[e.to].component===undefined){nodes[e.to].component=component;sizes[component]++;stack.push(e.to);}}component++;}
+ nodes.main=sizes.indexOf(Math.max(...sizes));
  walkingGraph=nodes;return nodes;
 }
 // The route follows connected mapped ways. Dotted endpoint connectors are not surveyed entrances.
@@ -113,7 +114,9 @@ export function campusWalkingRoute(start,destination){
  if(!withinCampusView(start)||!withinCampusView(destination))return {error:'This walking map covers campus. Choose a starting place on campus.'};
  if(campusMeters(start,destination)<20)return {points:[[start.lat,start.lng],[destination.lat,destination.lng]],meters:Math.round(campusMeters(start,destination)),minutes:1,arrived:true,steps:[]};
  const nodes=graph();
- function nearby(p){return nodes.map((n,id)=>({id,distance:campusMeters(p,n)})).filter(n=>n.distance<=85);}
+ // Nearby mapped nodes, plus the closest points on the main path network so places beside
+ // small unconnected path fragments still join the campus network (drawn as a dotted connector).
+ function nearby(p){const all=nodes.map((n,id)=>({id,distance:campusMeters(p,n),main:n.component===nodes.main}));const close=all.filter(n=>n.distance<=85);if(close.some(n=>n.main))return close;return [...close,...all.filter(n=>n.main&&n.distance<=400).sort((a,b)=>a.distance-b.distance).slice(0,3)];}
  const starts=nearby(start),ends=nearby(destination),targets=new Map(ends.map(e=>[e.id,e.distance]));
  if(!starts.length||!ends.length)return {error:'No connected mapped walking path was found nearby. Choose another starting place or check the college map.'};
  let winner=-1,best=Infinity;

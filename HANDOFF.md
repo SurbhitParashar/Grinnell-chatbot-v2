@@ -1,5 +1,17 @@
 # Persona Campus - working status
 
+## Route failures and directions-card clutter published - 8 December 2026
+
+Version 21 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `df7dd4a55a8a292d19dbf86f3f7e64778d7ae67f`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_ae93e058cf708191876fcbd43a7c86e0`, deployment `appgdep_6b1805d1945c8191b4a42bed967afee0` succeeded. Existing public audience and runtime secrets preserved. Worker regenerated from root source, built and syntax checked.
+
+Production checks confirmed all three changed assets match local source, a working route to Baseball Diamond, and the correct art destination in the picker with a working route. Mobile layout had no horizontal overflow or page errors. Screenshots are ignored under `artifacts/production-routes-*-2026-12-08.png`.
+
+- **Unconnected routes:** before this fix, about 17% of campus place pairs (1,394 of 8,372 sampled) returned "The mapped paths do not connect these points." The affected places included Baseball Diamond, Forum, Gale Observatory and Lot Q, which sit beside small path fragments. `campusWalkingRoute` now attaches a route's ends to the nearest main-network nodes (within 400 m, shown as a dotted connector) when no main-network node is within 85 m. The sample now has 0 failures.
+- **Wrong destination in the picker:** the B picker showed "1102 Broad St." when the destination was an art or outdoor place outside the picker list. The destination is now always included.
+- **Clutter:** removed the "Location stays in this tab…" note. Status messages are now short plain text instead of an amber box.
+
+Validation: 108 unit tests passed. Of 14 map/navigation browser tests, 13 passed initially; the far-away-location case timed out while chat was still processing and passed on a focused retry. Direct route checks passed for Baseball Diamond, Forum, Gale Observatory and Lot Q. The mobile bundle was regenerated during implementation; no APK rebuilt. Publication completed above.
+
 ## Map tab redesign published - 8 December 2026
 
 Version 20 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `40033cc72c18b2c591a8cda5dd5152db4498e80b`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_5da11ce109a081918c5b9408198d130f`, deployment `appgdep_6b180221290c81919aa1381ec7bb0423` succeeded. Existing public audience and runtime secrets preserved.
