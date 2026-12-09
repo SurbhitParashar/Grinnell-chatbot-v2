@@ -1,5 +1,104 @@
 # Persona Campus - working status
 
+## Daily Do's and Journey published - 9 December 2026
+
+Version 22 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `6e9dd06c90582a3c4b2aab6cc174f2003f55c4e3`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_e2281f80025c819187d4e9af11325f91`, deployment `appgdep_6b190e51140881918637c6ce5850b976` succeeded. Existing public audience and runtime secrets preserved. Worker regenerated from root source, built and syntax checked. No APK rebuilt.
+
+Release validation: all 111 unit tests and all 14 affected Daily Do's, Daily-chat and Journey browser tests passed with one worker. Production confirmed the four changed public assets match local source, Daily Do's menu and List view, Journey quick capture and persistence after reload, the brief builder and backup download. Mobile and desktop had no horizontal overflow or page errors. Screenshots are ignored under `artifacts/production-daily-2026-12-09.png` and `artifacts/production-journey-*-2026-12-09.png`.
+
+## Journey tab redesign, J1-J17 - 9 December 2026 (included in version 22)
+
+`student-journey.js` was rewritten in the Daily Do's docket style. The public API is unchanged: `render`, `answer`, `context`, `reminders`, `completeReminder`, `open`. The storage key is the same (`persona-student-journey-v1`, version 1), and older saves load with defaults for `asks`, `settings` and `reflected`. Details are in `docs/STUDENT_JOURNEY.md`.
+
+**Look and layout**
+- Four-year bar with ticks per semester.
+- One-line capture that guesses type, date, count and skills (`journeyGuess`, deterministic) and shows a preview to confirm.
+- Semester chapters.
+- A loose-notes tray with "Make it a moment".
+- Starter prompts when the story is empty.
+
+**Features**
+- Brief builder: purpose, prepared-for name, include checkboxes, a paper preview, and Copy, Print or Download.
+- Recommendation tracker: Drafting → Thanked, with follow-up, check and thank-you items in Daily Do's.
+- Early reminders and a chosen calendar block time and length.
+- Skills index with filter, count totals and interest gaps.
+- A counter with any unit, replacing the LeetCode-only field.
+- JSON backup and restore.
+- Undo on delete.
+- Search and filters.
+- AI-visibility line and a "What AI chat can see" dialog.
+- P-card moved into the ··· menu, with "checked N days ago".
+- Opt-in Friday reflection.
+- Three new local chat answers (this or last semester, open recommendations, what to put in a brief).
+
+**Other files**
+- `daily-dos.js`: "Ask Persona" uses a reminder's `question` when present.
+- `mvp-app.js`: new Explore questions.
+- `mvp.css`: new `jr-` block appended; the old `.journey-*` rules are no longer used.
+- Tests: two browser tests (the ··· menu, and P-card moved into it) and three unit tests added, plus two new browser specs.
+
+**Validation**
+- 111 unit tests passed.
+- The full Playwright suite passed: 46 of 46, one worker. Two tests failed first because the machine ran out of memory and passed on re-run.
+- The mobile bundle was regenerated and the mobile typecheck passed.
+- Phone and desktop screenshots were reviewed: empty, filled, preview, story, skills, menu and brief builder.
+
+**Not verified:** a physical phone, screen readers, printing in the Expo WebView, and file restore in the APK.
+
+**Environment note:** this machine's commit memory was nearly full (about 35.8 of 36.8 GB) during this session, which crashed Playwright workers. Close other apps before long browser runs.
+
+## Daily Do's docket, Phase 2 - 9 December 2026 (included in version 22)
+
+The Daily Do's tab was restyled away from generic card UI. Details are in `docs/DAILY_DOS.md`.
+- **Header:** date-led, with a segmented tally strip in place of the progress ring, a Focus/List switch, and a ··· menu (an accessible button and popover) that now holds Generate more and Add an email.
+- **Invitation ticket stub:** a date block, the time and place, and a day strip showing existing calendar blocks. **Directions** appears only for verified campus places.
+- **Persona's note:** a serif italic margin note.
+- **Plan:** shown as hairline rows.
+- **Receipt:** now a slim bar with an underlined **Undo**.
+- **List view:** grouped rows with a monospaced time and an action word.
+- **"Done today" ledger:** styled as a paper till receipt.
+
+**Changes outside the Daily Do's markup**
+- `mvp-app.js` passes `placeFor` (`findCampusPlaces`) to `setupDailyDos`.
+- In `mvp.css`, the Phase 1 agent block was replaced by the docket block.
+- In `test/browser/daily.spec.js`, the Generate more test now opens the ··· menu first, and a new list-view and ledger test was added.
+
+**Validation**
+- 108 unit tests passed.
+- The full Playwright suite passed: 44 of 44, one worker.
+- The mobile bundle was regenerated and the mobile typecheck passed.
+- Phone and desktop screenshots were reviewed: Focus, invitation ticket, List, menu and ledger.
+
+**Not verified:** a physical phone, and screen-reader passes.
+
+
+The Daily Do's card now shows a plan that Persona proposes and the user approves. See `docs/DAILY_DOS.md`.
+
+**Daily Do's (`daily-dos.js`)**
+- Briefing header with a progress ring.
+- Persona's read, plus a "Persona will" step list with calendar checks.
+- Labeled action buttons: "Later" and a main button that names the action ("Send reply & book").
+- Step-by-step live progress.
+- A receipt with 7-second Undo.
+- The accessible button names are unchanged ("Send suggested reply", "Ignore for now", "Mark as read", "Complete task"), and so are swipe and arrow-key behavior and stored data shapes.
+- Notices with a suggested task can now optionally create it; this is off by default.
+- Invitations can optionally be added to the calendar (event id `daily-event-<itemId>`).
+
+**Calendar hooks (`mvp-app.js`)**
+- `saveEvent` gained `quiet` (no toast or tab switch).
+- New `removeCalendar` for Undo, passed to `setupDailyDos`.
+
+**Styles (`mvp.css`)**
+- New "Daily Do's agent card" block appended at the end; the old rules are untouched.
+
+**Validation**
+- 108 unit tests passed.
+- All Daily, Daily-chat, inbox-events and student-journey browser tests passed, including a new test for Undo and the optional event step.
+- The mobile bundle was regenerated.
+- Phone and desktop screenshots reviewed: default card, live progress, receipt and invitation toggle.
+
+**Phase 1 checkpoint:** list view, a "What I did today" feed, invitation directions, and moving "Generate more" into a menu were subsequently completed in Phase 2 above.
+
 ## Route failures and directions-card clutter published - 8 December 2026
 
 Version 21 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `df7dd4a55a8a292d19dbf86f3f7e64778d7ae67f`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_ae93e058cf708191876fcbd43a7c86e0`, deployment `appgdep_6b1805d1945c8191b4a42bed967afee0` succeeded. Existing public audience and runtime secrets preserved. Worker regenerated from root source, built and syntax checked.

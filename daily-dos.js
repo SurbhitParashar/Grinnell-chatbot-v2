@@ -63,7 +63,7 @@ export function dailySeed(day=campusDay()) {
     ...campusInvitations(day)
   ],activity:[]};
 }
-export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast,getReminders=()=>[],completeReminder=()=>false}) {
+export function setupDailyDos({getCalendar,saveCalendar,removeCalendar=()=>false,placeFor=()=>null,openCalendar,toast,getReminders=()=>[],completeReminder=()=>false}) {
   const root=document.querySelector('#daily-view');
   let state=dailySeed(),selected=null,working=new Set(),steps=new Map(),skipped=new Set();
   try{
@@ -82,28 +82,125 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast,getRe
   const due=i=>i.date<=campusDay();
   const outstanding=i=>due(i)&&i.status==='pending';
   const replyable=i=>i.kind==='email'||i.kind==='message';
-  function render(){
-    const queue=[...state.items,...getReminders()].filter(i=>outstanding(i)&&!skipped.has(i.id));
-    const i=queue.find(i=>i.id===selected)||queue[0];selected=i?.id||null;
-    const busy=working.size>0;
-    root.innerHTML=`<div class="daily-deck-head"><h1>Daily Do's</h1><span>${queue.length} left</span></div>
-      ${i?`<article class="daily-swipe-card" tabindex="0" aria-label="${clean(i.subject)}">
-        <div class="daily-card-meta"><span>${clean(i.source|| (i.kind==='email'?'Email':i.kind==='message'?'Message':i.kind==='task'?'Task':'College notice'))}</span><span>${clean(i.time||'Today')}</span></div>
-        <p class="daily-card-sender">${clean(i.sender)}</p><h2>${clean(i.subject)}</h2>
-        <p class="daily-card-summary">${clean(i.summary||i.body)}</p>
-        ${replyable(i)?`<label class="daily-draft-label" for="daily-reply">Suggested reply</label><textarea id="daily-reply" maxlength="3000" ${busy?'readonly':''}>${clean(i.reply||'')}</textarea>`:''}
-        ${i.action==='reply-book'?`<p class="daily-muted">Also blocks your calendar: ${clean(i.startTime)} - ${clean(i.endTime)}</p>`:''}
-        ${replyable(i)&&i.task?`<p class="daily-muted">Also adds: ${clean(i.task)}</p>`:''}
-        ${busy?'<p role="status" class="daily-progress">Working...</p>':''}
-      </article><div class="daily-swipe-controls"><button data-daily="skip" aria-label="Ignore for now" ${busy?'disabled':''}>&larr;</button><span class="daily-swipe-legend">Later <span>&middot;</span> ${replyable(i)?'Reply':i.kind==='task'?'Complete':'Mark read'}</span><button data-daily="handle" data-id="${clean(i.id)}" aria-label="${replyable(i)?'Send suggested reply':i.kind==='task'?'Complete task':'Mark as read'}" ${busy?'disabled':''}>&rarr;</button></div>`:
-      `<div class="daily-deck-empty"><h2>All caught up.</h2>${skipped.size?'<button class="subtle-button" data-daily="review">Review skipped items</button>':''}</div>`}
-      <div class="daily-simple-footer"><button class="subtle-button" data-daily="generate" ${busy?'disabled':''}>&#8635; Generate more</button><details class="daily-info"><summary aria-label="Workspace information">i</summary><p>These messages live on this device. You can paste an email from Gmail or Outlook. Replies are saved here.</p><button class="subtle-button" data-daily="import">Add an email</button></details></div>`;
+  // ---- Agent plan: what Persona understood and what it will do, built only from the item's own data.
+  const choices=new Map();let progress=null,receipt=null,receiptTimer=0;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const initials=s=>String(s||'?').replace(/^your\s+/i,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'?';
+  const kindLabel=i=>i.source||(i.journeyId?'Reminder':i.kind==='email'?'Email':i.kind==='message'?'Message':i.kind==='task'?'Task':'College notice');
+  const kindClass=i=>i.journeyId?'reminder':(i.invitation||i.action==='reply-book')?'event':i.kind==='notification'?'notice':i.kind==='task'?'task':'email';
+  const time12=t=>{if(!/^\d\d:\d\d$/.test(t||''))return t||'';const [h,m]=t.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'pm':'am'}`;};
+  const range=(a,b)=>`${time12(a)}–${time12(b)}`;
+  const dayName=d=>{const today=campusDay();if(d===today)return 'today';if(d===shiftDay(today,1))return 'tomorrow';const t=new Date(d+'T12:00:00');return isNaN(t)?d:t.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});};
+  const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  function eventsFor(i){
+    if(i.action==='reply-book'&&i.startTime&&i.endTime)return [{key:'book',event:{id:'daily-'+i.id,title:'Adviser check-in',date:i.date,startTime:i.startTime,endTime:i.endTime,location:i.location,kind:'personal',sample:false}}];
+    const v=i.invitation;if(v?.date&&/^\d\d:\d\d$/.test(v.startTime||'')&&/^\d\d:\d\d$/.test(v.endTime||'')&&v.endTime>v.startTime)return [{key:'event',event:{id:'daily-event-'+i.id,title:v.title||i.subject,date:v.date,startTime:v.startTime,endTime:v.endTime,location:v.location||'',kind:'personal',sample:false}}];
+    return [];
   }
+  const clash=e=>getCalendar().find(c=>c.id!==e.id&&c.date===e.date&&c.startTime<e.endTime&&e.startTime<c.endTime);
+  function planFor(i){
+    const pick=choices.get(i.id)||{};
+    const steps=[{key:'main',fixed:true,on:true,label:i.journeyId?'Mark this reminder done':replyable(i)?'Send your reply':i.kind==='task'?'Mark this task complete':'Mark this notice as read'}];
+    for(const {key,event} of eventsFor(i)){const c=clash(event);steps.push({key,event,clash:c,on:pick[key]??key==='book',label:key==='book'?`Block ${range(event.startTime,event.endTime)} ${dayName(event.date)} on your calendar`:`Add “${event.title}” to your calendar`,detail:`${cap(dayName(event.date))} · ${range(event.startTime,event.endTime)}${event.location?' · '+event.location:''}`});}
+    if(i.task)steps.push({key:'task',on:pick.task??replyable(i),label:`Add task “${i.task}”`});
+    return steps;
+  }
+  function readFor(i,steps){
+    const ev=steps.find(s=>s.event);
+    if(i.journeyId)return 'A reminder from your Journey. Mark it done when it is finished.';
+    if(ev)return `${i.sender} wants you at “${ev.event.title}” ${dayName(ev.event.date)}. ${ev.clash?`It runs into ${ev.clash.title}, so check before you confirm. `:'Your calendar is clear for it. '}I drafted a reply.`;
+    if(replyable(i)&&i.task)return `${i.sender} is asking you to ${i.task.charAt(0).toLowerCase()+i.task.slice(1)}. I drafted a reply and can add it to your tasks.`;
+    if(replyable(i))return `${i.sender} is waiting to hear back. I drafted a reply you can edit.`;
+    if(i.kind==='notification')return i.task?`A heads-up from ${i.sender}. Suggested follow-up: ${i.task.charAt(0).toLowerCase()+i.task.slice(1)}.`:`A heads-up from ${i.sender}. Nothing to send, just mark it read.`;
+    return `On your list for today${i.priority==='high'?' and marked urgent':''}.`;
+  }
+  function primaryLabel(i,steps){
+    const on=k=>steps.some(s=>s.key===k&&s.on),parts=[i.journeyId?'Mark done':replyable(i)?'Send reply':i.kind==='task'?'Complete':'Mark read'];
+    if(on('book'))parts.push('book');if(on('event'))parts.push('add event');if(on('task'))parts.push('add task');
+    return parts.length>2?parts.slice(0,-1).join(', ')+' & '+parts.at(-1):parts.join(' & ');
+  }
+  // ---- Phase 2 presentation: docket header, ticket stubs, list view and the "done today" ledger.
+  let view='focus';
+  const chicago=(opts,t=new Date())=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',...opts}).format(t);
+  const chicagoDay=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+  const longDate=()=>chicago({weekday:'long',month:'long',day:'numeric'});
+  const actionWord=i=>i.journeyId?'Done':eventsFor(i).length?'RSVP':replyable(i)?'Reply':i.kind==='task'?'Complete':'Read';
+  function stepHtml(i,s,busy){
+    const status=s.event?`<span class="agent-free ${s.clash?'clash':''}">${s.clash?`Clashes with ${clean(s.clash.title)}, ${range(s.clash.startTime,s.clash.endTime)}`:'Free at that time'}</span>`:'';
+    const body=`<strong>${clean(s.label)}</strong>${status}`;
+    if(s.key==='main')return `<li class="agent-step on fixed"><span class="agent-tick" aria-hidden="true">✓</span><div class="agent-step-body">${body}${replyable(i)?`<textarea id="daily-reply" aria-label="Suggested reply" rows="3" maxlength="3000" ${busy?'readonly':''}>${clean(i.reply||'')}</textarea><small class="agent-note">Edit freely. Recorded on this device; no email leaves Persona.</small>`:''}</div></li>`;
+    return `<li class="agent-step ${s.on?'on':''}"><label><input type="checkbox" data-step-toggle="${s.key}" ${s.on?'checked':''} ${busy?'disabled':''}><span class="agent-tick" aria-hidden="true">✓</span><span class="agent-step-body">${body}</span></label></li>`;
+  }
+  function receiptHtml(){
+    if(!receipt)return '';
+    return `<div class="agent-receipt" role="status"><div><strong>Done · ${clean(receipt.title)}</strong><p>${receipt.lines.map(clean).join(' · ')}</p>${receipt.note?`<small>${clean(receipt.note)}</small>`:''}</div>${receipt.undo?'<button class="agent-undo" data-daily="undo">Undo</button>':''}</div>`;
+  }
+  function showReceipt(next){clearTimeout(receiptTimer);receipt=next;receiptTimer=setTimeout(()=>{receipt=null;root.querySelector('.agent-receipt')?.remove();},7000);}
+  // A minimal day strip (7 am–11 pm): existing blocks in grey, the invitation outlined.
+  function stripHtml(e,c){
+    const start=7*60,span=16*60,pos=t=>{const [h,m]=t.split(':').map(Number);return Math.max(0,Math.min(100,(h*60+m-start)/span*100));};
+    const busy=getCalendar().filter(b=>b.date===e.date&&b.id!==e.id&&b.startTime&&b.endTime);
+    const bar=(a,b,cls,title)=>`<i class="${cls}" style="left:${pos(a).toFixed(2)}%;width:${Math.max(.8,pos(b)-pos(a)).toFixed(2)}%" title="${clean(title)}"></i>`;
+    const label=`${cap(dayName(e.date))}, 7 am to 11 pm: ${busy.length} existing ${busy.length===1?'block':'blocks'}${c?'; the invitation overlaps one':''}`;
+    return `<div class="dd-strip" role="img" aria-label="${clean(label)}"><div class="dd-strip-track">${busy.map(b=>bar(b.startTime,b.endTime,'busy',`${b.title}, ${range(b.startTime,b.endTime)}`)).join('')}${bar(e.startTime,e.endTime,'slot'+(c?' clash':''),`${e.title}, ${range(e.startTime,e.endTime)}`)}</div><div class="dd-strip-scale" aria-hidden="true">${[9,12,15,18,21].map(h=>`<span style="left:${((h*60-start)/span*100).toFixed(2)}%">${h%12||12}${h<12?'a':'p'}</span>`).join('')}</div></div>`;
+  }
+  function ticketHtml(s){
+    const e=s.event,d=new Date(e.date+'T12:00:00'),place=e.location?placeFor(e.location):null;
+    if(isNaN(d))return '';
+    return `<div class="dd-ticket ${s.clash?'clash':''}"><div class="dd-ticket-date" aria-hidden="true"><span>${d.toLocaleDateString('en-US',{weekday:'short'})}</span><strong>${d.getDate()}</strong><span>${d.toLocaleDateString('en-US',{month:'short'})}</span></div><div class="dd-ticket-body"><p class="dd-ticket-when"><strong>${range(e.startTime,e.endTime)}</strong> · ${clean(cap(dayName(e.date)))}</p>${e.location?`<p class="dd-ticket-where">${clean(e.location)}${place?` <button class="dd-ticket-link" data-campus-destination="${clean(place)}">Directions</button>`:''}</p>`:''}${stripHtml(e,s.clash)}</div></div>`;
+  }
+  function headHtml(all,queue){
+    const day=campusDay(),open=all.filter(outstanding),done=state.items.filter(i=>i.status==='done'&&i.date===day).length,total=open.length+done;
+    const urgent=open.filter(i=>i.priority==='high').length,drafts=open.filter(i=>replyable(i)&&i.reply).length,timed=open.filter(i=>eventsFor(i).length).length,later=open.length-queue.length;
+    const facts=open.length?[done&&`${done} done`,`${open.length} left`,urgent&&`${urgent} urgent`,drafts&&`${drafts} ${drafts===1?'reply':'replies'} drafted`,timed&&`${timed} with a time`,later&&`${later} set aside`].filter(Boolean):[done?`All ${done} handled`:'Nothing waiting'];
+    const segs=[...Array(Math.min(done,30)).fill('done'),...queue.map(i=>i.id===selected&&view==='focus'?'now':'open'),...Array(later).fill('later')].slice(0,30);
+    return `<header class="dd-head"><div class="dd-head-row"><div><p class="dd-date">${clean(longDate())}</p><h1>Daily Do's</h1></div><div class="dd-tools"><div class="dd-switch" role="group" aria-label="Daily Do's view"><button data-view="focus" aria-pressed="${view==='focus'}">Focus</button><button data-view="list" aria-pressed="${view==='list'}">List</button></div><div class="dd-menu"><button class="dd-menu-toggle" data-menu aria-label="More options" aria-expanded="false" aria-controls="dd-menu-pop"><span aria-hidden="true">···</span></button><div class="dd-menu-pop" id="dd-menu-pop" hidden><button data-daily="generate" ${working.size?'disabled':''}>Generate more</button><button data-daily="import">Add an email</button><p>These messages live on this device. Paste an email from Gmail or Outlook to include it. Replies are recorded here and never sent.</p></div></div></div></div>${total?`<div class="dd-tally" role="img" aria-label="${done} of ${total} handled today">${segs.map(s=>`<i class="${s}"></i>`).join('')}</div>`:''}<p class="dd-summary">${facts.map(clean).join(' · ')}</p></header>`;
+  }
+  function ledgerHtml(){
+    const day=campusDay(),rows=state.activity.filter(a=>{try{return chicagoDay(a.time)===day;}catch{return false;}});
+    if(!rows.length)return '';
+    return `<section class="dd-ledger" aria-label="Done today"><header><strong>Done today</strong><span>${clean(longDate())}</span></header><ol>${rows.map(a=>`<li><time>${clean(chicago({hour:'numeric',minute:'2-digit'},new Date(a.time)))}</time><span>${clean(a.text)}</span></li>`).join('')}</ol><footer><span>${rows.length} ${rows.length===1?'entry':'entries'}</span><span>Kept on this device</span></footer></section>`;
+  }
+  function rowHtml(i){
+    const timed=/^\d\d:\d\d$/.test(i.time||'');
+    return `<li><button class="dd-row kind-${kindClass(i)}" data-open-item="${clean(i.id)}"><span class="dd-row-time ${timed?'':'untimed'}">${clean(timed?i.time:kindLabel(i))}</span><span class="dd-row-main"><strong>${clean(i.subject)}</strong><small>${clean(i.sender)}${i.priority==='high'?' · <em>urgent</em>':''}</small></span><span class="dd-row-act">${actionWord(i)}</span></button></li>`;
+  }
+  function listHtml(queue,laterItems){
+    const groups=[['Invitations',i=>eventsFor(i).length>0],['Needs a reply',i=>replyable(i)],['Notices',i=>i.kind==='notification'&&!i.journeyId],['Tasks & reminders',()=>true]];
+    const bucket=new Map(groups.map(([t])=>[t,[]]));for(const i of queue)bucket.get(groups.find(([,f])=>f(i))[0]).push(i);
+    const section=(title,rows,cls='')=>rows.length?`<section class="dd-group ${cls}"><h2>${title}<span>${rows.length}</span></h2><ol>${rows.map(rowHtml).join('')}</ol></section>`:'';
+    const html=[...bucket].map(([t,rows])=>section(t,rows)).join('')+section('Set aside',laterItems,'later');
+    return `<div class="dd-list">${html||'<p class="dd-list-empty">Nothing waiting. Use the ··· menu to add an email or generate more.</p>'}</div>${ledgerHtml()}`;
+  }
+  function focusHtml(i,steps,busy,running){
+    if(!i)return `<div class="daily-deck-empty agent-empty"><h2>All caught up.</h2><p>Nothing needs you right now.</p>${skipped.size?'<button class="subtle-button" data-daily="review">Review skipped items</button>':''}</div>${ledgerHtml()}`;
+    const ev=steps.find(s=>s.event);
+    return `<article class="daily-swipe-card agent-card kind-${kindClass(i)}" tabindex="0" aria-label="${clean(i.subject)}">
+        <div class="agent-card-head"><span class="agent-avatar" aria-hidden="true">${clean(initials(i.sender))}</span><div class="agent-who"><p class="daily-card-sender">${clean(i.sender)}</p><span>${clean(kindLabel(i))} · ${clean(i.time||'Today')}</span></div>${i.priority==='high'?'<span class="agent-urgent">Urgent</span>':''}</div>
+        <h2>${clean(i.subject)}</h2>
+        <p class="daily-card-summary">${clean(i.summary||i.body)}</p>
+        ${ev?ticketHtml(ev):''}
+        <p class="dd-note"><span>Persona</span>${clean(readFor(i,steps))}</p>
+        ${running?`<section class="agent-plan running" aria-label="Persona is working"><h3>Working on it</h3><ol class="agent-progress" role="status">${progress.steps.map(s=>`<li class="${s.state}"><span class="agent-tick" aria-hidden="true">${s.state==='done'?'✓':s.state==='failed'?'!':''}</span>${clean(s.label)}</li>`).join('')}</ol></section>`
+        :`<section class="agent-plan" aria-label="Persona’s plan"><h3>Persona will</h3><ol>${steps.map(s=>stepHtml(i,s,busy)).join('')}</ol></section>`}
+      </article>
+      <div class="daily-swipe-controls agent-actions"><button class="agent-later" data-daily="skip" aria-label="Ignore for now" ${busy?'disabled':''}><span aria-hidden="true">←</span> Later</button>
+        <div class="agent-extras">${replyable(i)&&!i.journeyId?`<button class="agent-link" data-daily="open" data-id="${clean(i.id)}">Open email</button>`:''}<button class="agent-link" data-question="${clean(i.question||(i.journeyId?'Show my important dates':`What did ${i.sender} say?`))}" ${busy?'disabled':''}>Ask Persona</button></div>
+        <button class="agent-go" data-daily="handle" data-id="${clean(i.id)}" aria-label="${i.journeyId?'Mark as read':replyable(i)?'Send suggested reply':i.kind==='task'?'Complete task':'Mark as read'}" ${busy?'disabled':''}>${clean(primaryLabel(i,steps))} <span aria-hidden="true">→</span></button></div>`;
+  }
+  function render(){
+    const all=[...state.items,...getReminders()],queue=all.filter(i=>outstanding(i)&&!skipped.has(i.id)),laterItems=all.filter(i=>outstanding(i)&&skipped.has(i.id));
+    const i=queue.find(i=>i.id===selected)||queue[0];selected=i?.id||null;
+    const busy=working.size>0,steps=i?planFor(i):[],running=progress&&progress.id===i?.id;
+    root.innerHTML=headHtml(all,queue)+receiptHtml()+(view==='list'?listHtml(queue,laterItems):focusHtml(i,steps,busy,running));
+    const reply=root.querySelector('#daily-reply');if(reply)grow(reply);
+  }
+  const grow=el=>{el.style.height='auto';el.style.height=Math.min(260,el.scrollHeight+2)+'px';};
   function skip(){if(working.size||!selected)return;if(!getReminders().some(i=>i.id===selected)&&!commit(n=>{n.items.find(i=>i.id===selected).read=false;}))return;skipped.add(selected);selected=null;render();}
   // Touch gestures belong to the card, never to its editable reply.
   let gesture=null;
   root.addEventListener('pointerdown',e=>{
-    if(e.pointerType!=='touch'||working.size||e.target.closest('textarea,button,a,input')||!e.target.closest('.daily-swipe-card'))return;
+    if(e.pointerType!=='touch'||working.size||e.target.closest('textarea,button,a,input,label')||!e.target.closest('.daily-swipe-card'))return;
     gesture={x:e.clientX,y:e.clientY,id:e.pointerId,card:e.target.closest('.daily-swipe-card')};
   });
   root.addEventListener('pointermove',e=>{
@@ -121,38 +218,75 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast,getRe
   });
   root.addEventListener('pointercancel',()=>{if(gesture)gesture.card.style.transform='';gesture=null;});
   root.addEventListener('keydown',e=>{
-    if(e.target.closest('textarea,input,button,summary')||working.size)return;
+    const pop=root.querySelector('#dd-menu-pop');
+    if(e.key==='Escape'&&pop&&!pop.hidden){pop.hidden=true;const t=root.querySelector('[data-menu]');t.setAttribute('aria-expanded','false');t.focus();return;}
+    if(e.target.closest('textarea,input,button,summary,label')||working.size||view!=='focus')return;
     if(e.key==='ArrowLeft'){e.preventDefault();skip();}
     if(e.key==='ArrowRight'&&selected){e.preventDefault();void handle(selected);}
   });
   async function handle(id){
     const item=[...state.items,...getReminders()].find(i=>i.id===id);if(!item||item.status==='done'||working.has(id))return;
-    if(item.journeyId){if(completeReminder(item.journeyId)){toast('Reminder marked done.');render();}return;}
+    if(item.journeyId){if(completeReminder(item.journeyId)){showReceipt({title:item.subject,lines:['Reminder marked done']});render();}return;}
     const draft=(selected===id?root.querySelector('#daily-reply')?.value:undefined)??item.reply;
     if(replyable(item)&&!String(draft||'').trim()){toast('Write a reply before handling this message.');return;}
     // Capture edits before asynchronous rendering so switching items cannot change a sent reply.
     if(replyable(item)&&!commit(n=>{n.items.find(i=>i.id===id).reply=draft.trim();}))return;
-    working.add(id);steps.set(id,'Reading the request and preparing actions...');render();
+    const plan=planFor(item).filter(s=>s.on),find=k=>plan.find(s=>s.key===k);
+    const doing={book:s=>`Checking your calendar and blocking ${range(s.event.startTime,s.event.endTime)}`,event:s=>`Adding “${s.event.title}” to your calendar`,task:()=>`Adding task “${item.task}”`,
+      main:()=>replyable(item)?'Saving your reply':item.kind==='task'?'Marking the task complete':'Marking the notice as read'};
+    // Calendar work runs first so a conflict stops everything before the reply is recorded.
+    const order=['book','event','task','main'].filter(k=>find(k));
+    working.add(id);clearTimeout(receiptTimer);receipt=null;
+    progress={id,steps:[{key:'read',label:`Reading ${item.sender}’s message`,state:'active'},...order.map(k=>({key:k,label:doing[k](find(k)),state:'pending'}))]};render();
+    const advance=async ms=>{await wait(ms);const cur=progress.steps.find(s=>s.state==='active');if(cur)cur.state='done';const next=progress.steps.find(s=>s.state==='pending');if(next)next.state='active';render();};
+    const created=[];
     try{
-      await new Promise(r=>setTimeout(r,550));steps.set(id,item.action==='reply-book'?'Checking your calendar...':'Preparing your reply and next steps...');render();
-      if(item.action==='reply-book'){
-        const event={id:'daily-'+item.id,title:'Adviser check-in',date:item.date,startTime:item.startTime,endTime:item.endTime,location:item.location,kind:'personal',sample:false};
-        const conflict=getCalendar().find(e=>e.id!==event.id&&e.date===event.date&&e.startTime<event.endTime&&event.startTime<e.endTime);
-        if(conflict){toast('Calendar conflict with '+conflict.title+'. Edit your calendar before handling this invitation.');return;}
-        if(!await saveCalendar(event))return;
+      await advance(420);
+      for(const key of order){
+        const s=find(key);
+        if(s.event){
+          const c=clash(s.event);
+          if(c&&key==='book'){progress.steps.find(p=>p.key===key).state='failed';render();toast('Calendar conflict with '+c.title+'. Edit your calendar before handling this invitation.');await wait(900);return;}
+          if(!getCalendar().some(e=>e.id===s.event.id)){if(!await saveCalendar(s.event)){progress.steps.find(p=>p.key===key).state='failed';render();await wait(900);return;}created.push(s.event.id);}
+        }
+        await advance(key==='main'?300:360);
       }
-      await new Promise(r=>setTimeout(r,450));
+      const taskId='task-'+id,addTask=!!find('task')&&!state.items.some(i=>i.id===taskId);
+      const lines=[replyable(item)?'Reply saved':item.kind==='task'?'Task completed':'Marked as read'];
+      if(find('book'))lines.push(`Calendar blocked ${range(item.startTime,item.endTime)} ${dayName(item.date)}`);
+      if(find('event'))lines.push(`“${find('event').event.title}” added to your calendar`);
+      if(addTask)lines.push(`Task added: ${item.task}`);
+      const before=structuredClone(state.items.find(i=>i.id===id));let activityId;
       if(commit(n=>{const current=n.items.find(i=>i.id===id);current.status='done';current.read=true;if(replyable(item))current.sentReply=draft.trim();
-        if(replyable(item)&&item.task&&!n.items.some(i=>i.id==='task-'+id))n.items.push({id:'task-'+id,date:item.date,kind:'task',sender:'Your agent',subject:item.task,body:'Created from: '+item.subject,time:'Today',priority:item.priority,action:'complete',status:'pending'});
-        log(n,item,replyable(item)?`Reply recorded for ${item.sender}${item.action==='reply-book'?'; calendar blocked':''}${item.task?'; task added':''}.`:item.kind==='task'?`Completed: ${item.subject}.`:`Read: ${item.subject}.`);
-      }))toast(replyable(item)?'Reply handled in your workspace. No external email was sent.':'Done. Your workspace is updated.');
-    }finally{working.delete(id);steps.delete(id);render();}
+        if(addTask)n.items.push({id:taskId,date:item.date,kind:'task',sender:'Your agent',subject:item.task,body:'Created from: '+item.subject,time:'Today',priority:item.priority,action:'complete',status:'pending'});
+        log(n,item,`${item.sender}: ${lines.join('; ')}.`);activityId=n.activity[0].id;
+      }))showReceipt({title:item.sender,lines,note:replyable(item)?'Recorded on this device. No email was sent.':'',undo:{id,before,taskId:addTask?taskId:null,events:created,activityId}});
+      else for(const eventId of created)removeCalendar(eventId);
+    }finally{working.delete(id);progress=null;render();}
   }
-  root.addEventListener('input',e=>{if(e.target.id==='daily-reply'){const item=state.items.find(i=>i.id===selected);if(item&&!working.has(item.id))commit(n=>{n.items.find(i=>i.id===selected).reply=e.target.value;});}});
-  root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  function undo(){
+    const u=receipt?.undo;if(!u||working.size)return;
+    for(const eventId of u.events)removeCalendar(eventId);
+    if(commit(n=>{const k=n.items.findIndex(i=>i.id===u.id);if(k>=0)n.items[k]=u.before;if(u.taskId)n.items=n.items.filter(i=>i.id!==u.taskId);n.activity=n.activity.filter(a=>a.id!==u.activityId);})){
+      clearTimeout(receiptTimer);receipt=null;skipped.delete(u.id);selected=u.id;render();toast('Undone. The item is back in your list.');
+    }
+  }
+  root.addEventListener('input',e=>{if(e.target.id==='daily-reply'){grow(e.target);const item=state.items.find(i=>i.id===selected);if(item&&!working.has(item.id))commit(n=>{n.items.find(i=>i.id===selected).reply=e.target.value;});}});
+  root.addEventListener('change',e=>{const key=e.target.dataset?.stepToggle;if(!key||!selected||working.size)return;choices.set(selected,{...(choices.get(selected)||{}),[key]:e.target.checked});render();root.querySelector(`[data-step-toggle="${key}"]`)?.focus();});
+  root.addEventListener('click',async e=>{
+    const toggle=root.querySelector('[data-menu]'),pop=root.querySelector('#dd-menu-pop'),setMenu=open=>{if(!toggle)return;toggle.setAttribute('aria-expanded',String(open));pop.hidden=!open;if(open)pop.querySelector('button')?.focus();};
+    const b=e.target.closest('button');
+    if(b?.dataset.menu!==undefined){setMenu(pop.hidden);return;}
+    if(pop&&!pop.hidden&&!e.target.closest('.dd-menu-pop'))setMenu(false);
+    if(!b)return;
+    if(b.closest('.dd-menu-pop'))setMenu(false);
+    if(b.dataset.view&&b.dataset.view!==view){view=b.dataset.view;render();return;}
+    if(b.dataset.openItem){skipped.delete(b.dataset.openItem);selected=b.dataset.openItem;view='focus';render();root.querySelector('.daily-swipe-card')?.focus({preventScroll:true});root.scrollTo?.({top:0});return;}
     if(b.dataset.daily==='import')addEmail();
     if(b.dataset.daily==='handle')await handle(b.dataset.id);
     if(b.dataset.daily==='skip')skip();
+    if(b.dataset.daily==='undo')undo();
+    if(b.dataset.daily==='open')readEmail(b.dataset.id);
     if(b.dataset.daily==='review'){skipped.clear();render();}
     if(b.dataset.daily==='generate'){
       if(working.size)return;
@@ -206,5 +340,5 @@ export function setupDailyDos({getCalendar,saveCalendar,openCalendar,toast,getRe
       if(commit(n=>n.items.unshift(item))){modal.close();render();toast('Email saved to your Persona inbox.');afterSave?.();}
     };
   }
-  return {render,readEmail,addEmail,snapshot:()=>structuredClone([...state.items,...getReminders()]),answer:(q,ids=[])=>dailyChatAnswer({...state,items:[...state.items,...getReminders()]},q,ids),openItem(id){const item=[...state.items,...getReminders()].find(i=>i.id===id);if(item){skipped.delete(id);selected=id;}render();}};
+  return {render,readEmail,addEmail,snapshot:()=>structuredClone([...state.items,...getReminders()]),answer:(q,ids=[])=>dailyChatAnswer({...state,items:[...state.items,...getReminders()]},q,ids),openItem(id){const item=[...state.items,...getReminders()].find(i=>i.id===id);if(item){skipped.delete(id);selected=id;view='focus';}render();}};
 }
