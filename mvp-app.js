@@ -5,7 +5,7 @@ import { campusNavigationRequest, findCampusPlaces, campusMapQuestion } from './
 import { setupDailyDos } from './daily-dos.js';
 import { inboxEventAnswer, invitationFrom } from './inbox-events.js';
 import { demoAnswer, mvpTopics, OFFICIAL_MAP, officialLinks } from './mvp-data.js';
-import { campusDay, shiftDay, weekStart, dayLabel, sampleClasses, validEvent, overlap, parseCalendarRequest, agendaAnswer } from './calendar-model.js';
+import { CAMPUS_ZONE, campusDay, shiftDay, weekStart, dayLabel, sampleClasses, validEvent, overlap, parseCalendarRequest, agendaAnswer } from './calendar-model.js';
 import { mountCampusMap } from './mvp-map.js';
 import { setupVoice } from './mvp-voice.js';
 const $=s=>document.querySelector(s);
@@ -127,16 +127,61 @@ function previousEventRequest(q,previous){
 }
 const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const timeText=n=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
-function renderCalendar(){
- const days=calendarMode==='day'?[selectedDay]:Array.from({length:7},(_,i)=>shiftDay(week,i));
- const entries=[...sampleClasses(week),...blocks.filter(b=>b.kind!=='class')].filter(e=>days.includes(e.date));registerEvents(entries);
- const today=campusDay();
- $('#calendar-view').innerHTML=`<div class="calendar-top"><div><h1>${new Date(selectedDay+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})}</h1></div><button class="primary" id="add-event">+ Add event</button></div><div class="calendar-controls"><div class="date-controls"><button class="subtle-button" id="calendar-today">Today</button><button data-week="-1" aria-label="Previous period">&lsaquo;</button><button data-week="1" aria-label="Next period">&rsaquo;</button><span>${esc(dayLabel(days[0]))}${days.length>1?' &ndash; '+esc(dayLabel(days.at(-1))):''}</span></div><div class="view-switch"><button data-calendar-mode="week" aria-pressed="${calendarMode==='week'}">Week</button><button data-calendar-mode="day" aria-pressed="${calendarMode==='day'}">Day</button></div></div><div class="calendar-scroll"><div class="time-grid ${calendarMode}" style="--days:${days.length}"><div class="grid-head"><span class="zone-label">Chicago</span>${days.map(day=>`<button data-day="${day}" class="date-heading ${day===today?'is-today':''}"><span>${new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})}</span><strong>${Number(day.slice(-2))}</strong></button>`).join('')}</div><div class="grid-body"><div class="hour-labels">${Array.from({length:24},(_,h)=>`<span style="top:${h*64}px">${h===0?'12 AM':h<12?h+' AM':h===12?'12 PM':h-12+' PM'}</span>`).join('')}</div>${days.map(day=>{
- const list=entries.filter(e=>e.date===day).sort((a,b)=>minutes(a.startTime)-minutes(b.startTime));
- const groups=[];for(const e of list){let g=groups.at(-1);if(!g||minutes(e.startTime)>=g.end){g={events:[],end:0};groups.push(g);}g.events.push(e);g.end=Math.max(g.end,minutes(e.endTime));}
- return `<div class="day-column ${day===today?'today-column':''}" data-date="${day}">${Array.from({length:48},(_,i)=>`<button class="time-slot" data-slot="${day}" data-time="${timeText(i*30)}" aria-label="Block ${day} at ${timeText(i*30)}"></button>`).join('')}${groups.flatMap(g=>g.events.map((e,i)=>`<button class="time-event ${(minutes(e.endTime)-minutes(e.startTime))<60?'compact-event':''} ${e.kind==='class'?'class-event':'personal-event'}" data-event="${esc(e.id)}" style="top:${minutes(e.startTime)/60*64}px;height:${Math.max(24,(minutes(e.endTime)-minutes(e.startTime))/60*64-3)}px;left:calc(${i*100/g.events.length}% + 3px);width:calc(${100/g.events.length}% - 6px)" aria-label="${esc(e.title)}, ${e.startTime} to ${e.endTime}"><strong>${esc(e.title)}</strong><span>${e.startTime} &ndash; ${e.endTime}</span><small>${esc(e.location)}</small></button>`)).join('')}</div>`;}).join('')}</div></div></div>`;
- $('.calendar-scroll').scrollTop=7*64;
+// Calendar helpers (prefixed: the mobile bundle shares one top-level scope).
+const calNarrow=()=>matchMedia('(max-width:640px)').matches;
+const calWeekday=(day,style='short')=>new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{weekday:style,timeZone:'UTC'});
+const calHour=h=>h===0?'12 AM':h<12?h+' AM':h===12?'12 PM':h-12+' PM';
+function calNow(){const p=new Intl.DateTimeFormat('en-US',{timeZone:CAMPUS_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const v=t=>Number(p.find(x=>x.type===t)?.value||0);return v('hour')%24*60+v('minute');}
+// The day's shape between 8 AM and 10 PM: one mark per event, sample classes and your blocks drawn differently.
+function calPrint(list){const from=480,span=840;return `<span class="cal-print" aria-hidden="true">${list.map(e=>{const a=Math.max(from,minutes(e.startTime)),b=Math.min(from+span,minutes(e.endTime));return b>a?`<i class="${e.kind==='class'?'is-class':'is-mine'}" style="left:${(a-from)/span*100}%;width:${(b-a)/span*100}%"></i>`:'';}).join('')}</span>`;}
+function calNote(day,list,today){
+ const name=day===today?'Today':calWeekday(day,'long');
+ if(!list.length)return day<today?`${name} had nothing on it.`:`${name} is open. Tap a time to block it.`;
+ const classes=list.filter(e=>e.kind==='class').length,mine=list.length-classes;
+ const count=[classes?`${classes} ${classes===1?'class':'classes'}`:'',mine?`${mine} ${mine===1?'block':'blocks'} of yours`:''].filter(Boolean).join(' and ');
+ if(day<today)return `${name} had ${count}.`;
+ const now=day===today?calNow():0,next=list.find(e=>minutes(e.endTime)>now);
+ if(!next)return `${name}: ${count}, all done. The rest of the day is yours.`;
+ let gap=null,cursor=Math.max(480,now);
+ for(const e of list){if(!gap&&minutes(e.startTime)-cursor>=90)gap=[cursor,minutes(e.startTime)];cursor=Math.max(cursor,minutes(e.endTime));}
+ if(!gap&&1320-cursor>=90)gap=[cursor,1320];
+ const lead=minutes(next.startTime)<=now?`${next.title} is on now, until ${next.endTime}`:`Next is ${next.title} at ${next.startTime}${next.location?` in ${next.location}`:''}`;
+ return `${name}: ${count}. ${lead}.${gap?` You’re free from ${timeText(gap[0])} to ${timeText(gap[1])}.`:''}`;
 }
+function calEventButton(e,extra=''){return `<button class="time-event ${calDur(e)<60?'compact-event':''} ${e.kind==='class'?'class-event':'personal-event'}" data-event="${esc(e.id)}" ${extra} aria-label="${esc(e.title)}, ${e.startTime} to ${e.endTime}${e.kind==='class'?', sample class':''}"><strong>${esc(e.title)}</strong><span>${e.startTime} &ndash; ${e.endTime}</span><small>${esc(e.location||'')}</small></button>`;}
+const calDur=e=>minutes(e.endTime)-minutes(e.startTime);
+function renderCalendar(){
+ const weekDays=Array.from({length:7},(_,i)=>shiftDay(week,i));
+ const days=calendarMode==='day'?[selectedDay]:weekDays;
+ const all=[...sampleClasses(week),...blocks.filter(b=>b.kind!=='class')].filter(e=>weekDays.includes(e.date));registerEvents(all);
+ const today=campusDay(),agenda=calendarMode==='week'&&calNarrow();
+ const on=day=>all.filter(e=>e.date===day).sort((a,b)=>minutes(a.startTime)-minutes(b.startTime));
+ const noteDay=calendarMode==='day'?selectedDay:weekDays.includes(today)?today:weekDays[0];
+ const range=days.length>1?`${esc(dayLabel(days[0]))} &ndash; ${esc(dayLabel(days.at(-1)))}`:esc(new Date(selectedDay+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'}));
+ const head=`<header class="cal-head"><div class="cal-head-row"><div><p class="cal-range">${range}</p><h1>${new Date(selectedDay+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})}</h1></div><button class="primary" id="add-event">Add event</button></div>
+ <div class="calendar-controls"><div class="date-controls"><button data-week="-1" aria-label="Previous ${calendarMode}">&lsaquo;</button><button class="subtle-button" id="calendar-today" ${days.includes(today)?'aria-current="date"':''}>Today</button><button data-week="1" aria-label="Next ${calendarMode}">&rsaquo;</button></div><div class="view-switch" role="group" aria-label="Calendar view"><button data-calendar-mode="week" aria-pressed="${calendarMode==='week'}">Week</button><button data-calendar-mode="day" aria-pressed="${calendarMode==='day'}">Day</button></div></div>
+ <p class="cal-note">${esc(calNote(noteDay,on(noteDay),today))}</p>
+ <p class="cal-legend"><span><i class="is-class"></i>Sample class plan, not your enrolled courses</span><span><i class="is-mine"></i>Your blocks</span><span class="cal-zone">Grinnell time</span></p></header>`;
+ // Week strip: every day of the week with its shape. In day view it is how you move between days.
+ const stripButtons=weekDays.map(day=>`<button data-day="${day}" class="date-heading ${day===today?'is-today':''} ${calendarMode==='day'&&day===selectedDay?'is-selected':''} ${day<today?'is-past':''}" aria-label="${esc(calWeekday(day,'long'))}, ${esc(dayLabel(day))}, ${on(day).length} ${on(day).length===1?'item':'items'}" ${calendarMode==='day'&&day===selectedDay?'aria-current="date"':''}><span>${calWeekday(day)}</span><strong>${Number(day.slice(-2))}</strong>${calPrint(on(day))}</button>`).join('');
+ let body;
+ if(agenda){
+  body=`<ol class="cal-agenda">${weekDays.map(day=>{const list=on(day);return `<li class="cal-aday ${day===today?'is-today':''} ${day<today?'is-past':''}"><button class="cal-aday-head" data-day="${day}"><span>${day===today?'Today':esc(calWeekday(day,'long'))}</span><small>${esc(new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>${calPrint(list)}</button>${list.length?`<ul>${list.map(e=>`<li>${calEventButton(e)}</li>`).join('')}</ul>`:day<today?'':`<button class="cal-free" data-slot="${day}" data-time="17:00">Nothing yet. Block some time</button>`}</li>`;}).join('')}</ol>`;
+ } else {
+  const nowMin=calNow();
+  body=`<div class="calendar-scroll"><div class="time-grid ${calendarMode}" style="--days:${days.length}">${calendarMode==='week'?`<div class="grid-head"><span class="zone-label"></span>${stripButtons}</div>`:''}<div class="grid-body"><div class="hour-labels">${Array.from({length:24},(_,h)=>`<span style="top:${h*64}px">${h?calHour(h):''}</span>`).join('')}</div>${days.map(day=>{
+  const list=on(day);
+  const groups=[];for(const e of list){let g=groups.at(-1);if(!g||minutes(e.startTime)>=g.end){g={events:[],end:0};groups.push(g);}g.events.push(e);g.end=Math.max(g.end,minutes(e.endTime));}
+  return `<div class="day-column ${day===today?'today-column':''} ${day<today?'past-column':''}" data-date="${day}">${Array.from({length:48},(_,i)=>`<button class="time-slot" data-slot="${day}" data-time="${timeText(i*30)}" aria-label="Block ${day} at ${timeText(i*30)}"></button>`).join('')}${day===today?`<div class="cal-now" style="top:${nowMin/60*64}px"><span>${timeText(nowMin)}</span></div>`:''}${groups.flatMap(g=>g.events.map((e,i)=>calEventButton(e,`style="top:${minutes(e.startTime)/60*64}px;height:${Math.max(24,calDur(e)/60*64-3)}px;left:calc(${i*100/g.events.length}% + 3px);width:calc(${100/g.events.length}% - 6px)"`))).join('')}</div>`;}).join('')}</div></div></div>`;
+ }
+ $('#calendar-view').innerHTML=head+(calendarMode==='day'?`<div class="cal-strip">${stripButtons}</div>`:'')+body;
+ const scroller=$('.calendar-scroll');if(scroller)scroller.scrollTop=(days.includes(today)?Math.max(7*64,(calNow()/60-1.5)*64):7*64)-12;
+ // Phone week list: start at today, with past days a scroll away.
+ const todayRow=$('.cal-aday.is-today');if(todayRow&&todayRow.previousElementSibling)$('.cal-agenda').scrollTop=todayRow.offsetTop;
+}
+// Keep the now line moving without re-rendering (re-rendering would reset scroll).
+setInterval(()=>{const line=$('.cal-now');if(!line||$('#calendar-view').hidden)return;const n=calNow();line.style.top=n/60*64+'px';line.firstElementChild.textContent=timeText(n);},60000);
+matchMedia('(max-width:640px)').addEventListener('change',()=>{if(!$('#calendar-view').hidden&&calendarMode==='week')renderCalendar();});
 function openEventForm(date='',start='17:00',existing=null){
  const d=existing?.date||date||selectedDay;
  $('#modal-content').innerHTML=`<h2>${existing?'Edit your block':'Make time for something'}</h2><p>Saved on this device. Times use America/Chicago.</p><form class="event-form" id="event-form" data-edit="${esc(existing?.id||'')}"><label>Event name<input name="title" required maxlength="160" placeholder="Study session" value="${esc(existing?.title||'')}" /></label><label>Date<input name="date" type="date" required value="${esc(d)}" /></label><div class="time-fields"><label>Start<input name="startTime" type="time" required value="${existing?.startTime||start}" /></label><label>End<input name="endTime" type="time" required value="${existing?.endTime||timeText(Math.min(1439,minutes(start)+60))}" /></label></div><label>Location (optional)<input name="location" maxlength="300" placeholder="Burling Library" value="${esc(existing?.location||'')}" /></label><p class="form-error" id="form-error" role="alert" hidden></p><button class="primary" type="submit">Save event</button></form>`;$('#modal').showModal();

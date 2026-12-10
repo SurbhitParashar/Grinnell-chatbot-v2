@@ -1,5 +1,32 @@
 # Persona Campus - working status
 
+## Calendar redesign published - 10 December 2026
+
+Version 23 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `962bd7b07a90b121c279311b20c61cb98dede8a8`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_79bfe8ed80b88191ad5127c5320b4f62`, deployment `appgdep_6b1a19031c2c81918347c69e49f10137` succeeded. Existing public audience and runtime secrets preserved. Worker regenerated from root source, built and syntax checked. No APK rebuilt.
+
+Release validation: all 111 unit tests and all 12 MVP browser tests passed with one worker. Production confirmed both changed public assets match local source, the phone week agenda, day strip, desktop week grid and saved events after reload. Using a simulated Chicago time of 14:15, the now line was visible and advanced to 14:16 after one minute. Mobile and desktop had no horizontal overflow or page errors. Screenshots are ignored under `artifacts/production-calendar-*-2026-12-10.png`.
+
+## Calendar tab redesign - 9 December 2026 (included in version 23)
+
+The Calendar tab now uses the same docket style as Daily Do's and Journey. All changes are in `renderCalendar` in `mvp-app.js` plus a `/* Calendar docket */` block at the end of `mvp.css`. Storage, the event form, the event dialog and the chat booking paths are unchanged.
+
+- **Header:** the date range above the month, Add event, then ‹ Today › and the Week/Day switch.
+- **Persona note:** the selected day (or today) in serif italic, built on the device: the count of classes and your blocks, what's on now or next, and the first free stretch of 90 minutes or more between 8:00 and 22:00.
+- **Legend:** sample classes are drawn outlined and striped ("Sample class plan, not your enrolled courses"), and your blocks are filled lavender. "Grinnell time" is shown.
+- **Day shape:** each day header shows a bar from 8 AM to 10 PM with a mark for every event (`calPrint`).
+- **Day view:** a 7-day strip above the grid for switching between days.
+- **Now line:** shown in today's column in Chicago time (orange). It updates every minute without re-rendering. The grid opens about 1.5 hours before now when today is in view.
+- **Phones (640px wide or less), week view:** a day-by-day list (`.cal-agenda`) instead of the grid that scrolled sideways. It starts at today, past days are dimmed, and an empty upcoming day has a "Block some time" button (opens the form at 17:00). It re-renders when the screen crosses that width.
+- **Bundle names:** new top-level helpers start with `cal` so they don't clash in the mobile bundle.
+
+Verified:
+- 111 unit tests and all 46 existing browser tests pass, plus a new browser test for the phone list and day strip;
+- mobile bundle regenerated (1326 KB) and mobile typecheck passed;
+- phone and desktop screenshots of week, day and event views reviewed.
+
+Not verified:
+- a physical phone, the APK and screen readers.
+
 ## Daily Do's and Journey published - 9 December 2026
 
 Version 22 is live at https://grinnell-persona.surbhitparashar7.chatgpt.site . Sites source `6e9dd06c90582a3c4b2aab6cc174f2003f55c4e3`, saved version `appgprj_6acdbca6c0208191bd7ca054ee4ef765~appgver_e2281f80025c819187d4e9af11325f91`, deployment `appgdep_6b190e51140881918637c6ce5850b976` succeeded. Existing public audience and runtime secrets preserved. Worker regenerated from root source, built and syntax checked. No APK rebuilt.

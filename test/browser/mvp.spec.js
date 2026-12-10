@@ -32,6 +32,14 @@ test('time grid creates, edits and deletes blocks without external calendar call
  await page.locator('.personal-event').click();await page.getByRole('button',{name:'Edit block'}).click();await page.getByLabel('Event name').fill('Lunch at JRC');await page.getByRole('button',{name:'Save event'}).click();await expect(page.locator('.personal-event')).toContainText('Lunch at JRC');
  await page.locator('.personal-event').click();await page.getByRole('button',{name:'Delete block'}).click();await expect(page.locator('.personal-event')).toHaveCount(0);expect(calls).toBe(0);
 });
+test('calendar week becomes a day list on phones, marks sample classes and switches days from the strip',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Calendar',exact:true}).click();
+ await expect(page.locator('.cal-agenda .cal-aday')).toHaveCount(7);await expect(page.locator('.cal-aday.is-today')).toContainText('Today');
+ await expect(page.locator('.cal-legend')).toContainText('Sample class plan, not your enrolled courses');await expect(page.locator('.cal-note')).not.toBeEmpty();
+ await page.getByRole('button',{name:'Day',exact:true}).click();await expect(page.locator('.cal-agenda')).toHaveCount(0);await expect(page.locator('.cal-strip .date-heading')).toHaveCount(7);
+ const target=page.locator('.cal-strip .date-heading').nth(6);await target.click();await expect(page.locator('.cal-strip .date-heading').nth(6)).toHaveClass(/is-selected/);
+ await expect(page.locator('.day-column')).toHaveCount(1);
+});
 test('public directory distinguishes faculty names and treats input as plain text',async({page})=>{
   await page.goto('/');await ask(page,'Who is William Rebelsky?');await expect(page.locator('.answer-title')).toContainText('William Rebelsky');await ask(page,'<img src=x onerror="window.hacked=true">');expect(await page.evaluate(()=>window.hacked)).toBeUndefined();await expect(page.locator('.user-message').last()).toContainText('<img');
 });
